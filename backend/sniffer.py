@@ -64,6 +64,7 @@ class PacketSniffer:
         max_ports_scanned: int = 5,
         max_packets_flood: int = 1500,
         max_syn_flood: int = 500,
+        max_ssh_attempts: int = 8,
     ) -> None:
         self.packet_queue      = packet_queue
         self.alert_queue       = alert_queue
@@ -72,6 +73,7 @@ class PacketSniffer:
         self.max_ports_scanned = max_ports_scanned
         self.max_packets_flood = max_packets_flood
         self.max_syn_flood     = max_syn_flood
+        self.max_ssh_attempts  = max_ssh_attempts
 
         # iface is pre-validated by the API layer (is_valid_interface check)
         # so we trust it here but still default to None (all interfaces)
@@ -86,6 +88,7 @@ class PacketSniffer:
         self._connections:    defaultdict[str, set] = defaultdict(set)
         self._packet_counts:  defaultdict[str, int]  = defaultdict(int)
         self._syn_counts:     defaultdict[str, int]  = defaultdict(int)
+        self._ssh_syn_counts: defaultdict[str, int]  = defaultdict(int)
         self._arp_table:      dict[str, str]         = {}  # IP -> MAC, persistent
         self._alerted_ips:    set[str]               = set()
         self._last_cleanup:   float                  = time.time()
@@ -249,6 +252,12 @@ class PacketSniffer:
                 tcp_flags = int(pkt[TCP].flags)
                 if tcp_flags & 0x02 and not tcp_flags & 0x10:
                     self._syn_counts[src_ip] += 1
+                    # SSH brute-force accounting: a bare SYN to port 22
+                    # is one connection attempt — count attempts, not
+                    # packets, so a single session's data flow (ACK set)
+                    # never inflates the count.
+                    if dst_port == 22:
+                        self._ssh_syn_counts[src_ip] += 1
 
             # ── DNS-tunneling heuristic on outbound queries ───────────── #
             if UDP in pkt and dst_port == 53 and DNS in pkt and DNSQR in pkt:
@@ -260,6 +269,7 @@ class PacketSniffer:
             self._connections.clear()
             self._packet_counts.clear()
             self._syn_counts.clear()
+            self._ssh_syn_counts.clear()
             self._alerted_ips.clear()
             self._last_cleanup = now
 
@@ -299,6 +309,19 @@ class PacketSniffer:
             )
             self._emit_alert(ts, src_ip, "SYN Flood", msg)
             self._alerted_ips.add(syn_key)
+
+        ssh_key = f"{src_ip}__sshbrute"
+        if (
+            self._ssh_syn_counts[src_ip] >= self.max_ssh_attempts
+            and ssh_key not in self._alerted_ips
+        ):
+            msg = (
+                f"SSH brute-force pattern from {src_ip} "
+                f"({self._ssh_syn_counts[src_ip]} connection attempts "
+                f"to port 22 in {self.time_window}s)"
+            )
+            self._emit_alert(ts, src_ip, "SSH Brute Force", msg)
+            self._alerted_ips.add(ssh_key)
 
     # ── Phase-2 detections ─────────────────────────────────────────── #
 

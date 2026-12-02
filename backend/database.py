@@ -30,6 +30,7 @@ ALERT_SEVERITY_ID = {
     "Flooding":        4,
     "ML NIDS Anomaly": 4,
     "Port Scanning":   2,
+    "SSH Brute Force": 3,
 }
 DEFAULT_ALERT_SEVERITY_ID = 2
 
@@ -39,6 +40,7 @@ DEFAULT_ALERT_SEVERITY_ID = 2
 ALERT_MITRE = {
     "Port Scanning": ("reconnaissance", "T1046", "Network Service Discovery"),
     "Flooding":      ("impact",         "T1498", "Network Denial of Service"),
+    "SSH Brute Force": ("credential-access", "T1110", "Brute Force"),
 }
 
 # Alert lifecycle (Block 2). Terminal states map to the empty set.
