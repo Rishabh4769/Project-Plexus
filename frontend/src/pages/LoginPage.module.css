@@ -4,7 +4,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--bg-base);
+  background: transparent;
   padding: 24px;
   position: relative;
 }
@@ -35,6 +35,8 @@
   width: 100%;
   max-width: 400px;
   background: var(--bg-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   padding: 36px 32px 28px;
@@ -116,8 +118,8 @@
 
 /* ── Submit ───────────────────────────────────────────────────────────── */
 .submitBtn {
-  background: var(--accent);
-  color: var(--text-inverse);
+  background: var(--accent-grad);
+  color: #fff;
   border: none;
   border-radius: var(--radius-md);
   font-size: 14px;
@@ -128,7 +130,7 @@
   transition: background 0.15s, opacity 0.15s;
   width: 100%;
 }
-.submitBtn:not(:disabled):hover { background: var(--accent-hover); }
+.submitBtn:not(:disabled):hover { background: var(--accent-grad); filter: brightness(1.14); }
 .submitBtn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ── Hints ────────────────────────────────────────────────────────────── */

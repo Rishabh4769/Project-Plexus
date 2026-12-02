@@ -35,6 +35,8 @@ export default function Sidebar({ activeTab, onTabChange, alertTotal, username, 
             key={item.id}
             className={`${styles.navItem} ${activeTab === item.id ? styles.active : ""}`}
             onClick={() => onTabChange(item.id)}
+            title={item.label}
+            aria-label={item.label}
             aria-current={activeTab === item.id ? "page" : undefined}
           >
             <span className={styles.navIcon}>{item.icon}</span>

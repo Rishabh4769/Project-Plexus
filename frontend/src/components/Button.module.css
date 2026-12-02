@@ -26,13 +26,14 @@
 
 /* Glass/Liquid variations */
 .primary {
-  background: var(--accent);
+  background: var(--accent-grad);
   color: #fff;
   border-color: var(--accent-border);
-  box-shadow: 0 4px 12px rgba(47, 129, 247, 0.2);
+  box-shadow: 0 4px 14px rgba(63, 142, 166, 0.35);
 }
 .primary:not(:disabled):hover {
-  background: var(--accent-hover);
+  background: var(--accent-grad);
+  filter: brightness(1.14);
   box-shadow: var(--glow-accent);
   transform: translateY(-1px);
 }

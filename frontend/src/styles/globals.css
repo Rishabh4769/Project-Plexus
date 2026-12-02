@@ -1,64 +1,58 @@
-/* ═══════════════════════════════════════════════════════════════════════
-   PLEXUS — Global Design Tokens
-   Two complete themes: dark (default) and light.
-   Applied via data-theme attribute on <html>.
-   ═══════════════════════════════════════════════════════════════════════ */
-
-/* ── Dark Theme ─────────────────────────────────────────────────────── */
+/* ── Dark Theme — Aurora Glass (chosen 2026-12-02) ────────────────── */
 :root,
 [data-theme="dark"] {
-  --bg-base:          #0D1117;
-  --bg-surface:       #161C26;
-  --bg-elevated:      #1C2333;
-  --bg-hover:         #232D40;
-  --bg-selected:      #1E3A5F;
+  --bg-base:          #0B0F16;
+  --bg-surface:       rgba(255, 255, 255, 0.055);
+  --bg-elevated:      rgba(255, 255, 255, 0.085);
+  --bg-hover:         rgba(255, 255, 255, 0.10);
+  --bg-selected:      rgba(124, 199, 220, 0.16);
 
-  --border:           #2A3347;
-  --border-strong:    #374460;
+  --border:           rgba(255, 255, 255, 0.11);
+  --border-strong:    rgba(255, 255, 255, 0.20);
 
-  --text-primary:     #E6EDF3;
-  --text-secondary:   #8B949E;
-  --text-muted:       #484F58;
-  --text-inverse:     #0D1117;
+  --text-primary:     #EEF2F7;
+  --text-secondary:   #9FB0C1;
+  --text-muted:       #66788C;
+  --text-inverse:     #0B0F16;
 
-  --accent:           #2F81F7;
-  --accent-hover:     #1F6FEB;
-  --accent-active:    #388BFD;
-  --accent-soft:      rgba(47, 129, 247, 0.15);
-  --accent-border:    rgba(47, 129, 247, 0.4);
+  --accent:           #7CC7DC;
+  --accent-hover:     #5FB6CF;
+  --accent-active:    #3F8EA6;
+  --accent-soft:      rgba(124, 199, 220, 0.14);
+  --accent-border:    rgba(124, 199, 220, 0.42);
 
-  --danger:           #DA3633;
-  --danger-hover:     #C93B3B;
-  --danger-soft:      rgba(218, 54, 51, 0.15);
-  --danger-border:    rgba(218, 54, 51, 0.4);
+  --danger:           #C2503C;
+  --danger-hover:     #A93F30;
+  --danger-soft:      rgba(194, 80, 60, 0.15);
+  --danger-border:    rgba(194, 80, 60, 0.42);
 
-  --success:          #238636;
-  --success-soft:     rgba(35, 134, 54, 0.15);
-  --success-border:   rgba(35, 134, 54, 0.4);
+  --success:          #57D9A3;
+  --success-soft:     rgba(87, 217, 163, 0.13);
+  --success-border:   rgba(87, 217, 163, 0.40);
 
-  --warning:          #9E6A03;
-  --warning-soft:     rgba(158, 106, 3, 0.2);
-  --warning-border:   rgba(158, 106, 3, 0.4);
+  --warning:          #B06F30;
+  --warning-soft:     rgba(176, 111, 48, 0.16);
+  --warning-border:   rgba(176, 111, 48, 0.42);
 
-  --proto-tcp:        rgba(47, 129, 247, 0.15);
-  --proto-tcp-text:   #79C0FF;
-  --proto-udp:        rgba(63, 185, 80, 0.15);
-  --proto-udp-text:   #7EE787;
-  --proto-icmp:       rgba(210, 153, 34, 0.15);
-  --proto-icmp-text:  #E3B341;
-  --proto-ip:         rgba(139, 148, 158, 0.15);
-  --proto-ip-text:    #8B949E;
+  --proto-tcp:        rgba(124, 199, 220, 0.15);
+  --proto-tcp-text:   #7CC7DC;
+  --proto-udp:        rgba(87, 217, 163, 0.13);
+  --proto-udp-text:   #6FCFA5;
+  --proto-icmp:       rgba(176, 111, 48, 0.18);
+  --proto-icmp-text:  #D29A4A;
+  --proto-ip:         rgba(159, 176, 193, 0.13);
+  --proto-ip-text:    #9FB0C1;
 
-  --row-selected-bg:  rgba(47, 129, 247, 0.12);
-  --row-selected-border: #2F81F7;
+  --row-selected-bg:  rgba(124, 199, 220, 0.12);
+  --row-selected-border: #7CC7DC;
 
-  --scrollbar-thumb:  #30363D;
-  --scrollbar-hover:  #484F58;
-  --code-bg:          #161C26;
+  --scrollbar-thumb:  rgba(255, 255, 255, 0.14);
+  --scrollbar-hover:  rgba(255, 255, 255, 0.24);
+  --code-bg:          rgba(255, 255, 255, 0.06);
 
-  --shadow-sm:   0 1px 2px rgba(0,0,0,0.4);
-  --shadow-md:   0 4px 12px rgba(0,0,0,0.5);
-  --shadow-lg:   0 8px 24px rgba(0,0,0,0.6);
+  --shadow-sm:   0 1px 2px rgba(0,0,0,0.35);
+  --shadow-md:   0 6px 18px rgba(0,0,0,0.40);
+  --shadow-lg:   0 14px 34px rgba(0,0,0,0.50);
 }
 
 /* ── Light Theme ────────────────────────────────────────────────────── */
@@ -127,7 +121,8 @@
   --radius-md:  8px;
   --radius-lg:  12px;
   --radius-xl:  16px;
-  --sidebar-w:  228px;
+  --accent-grad: linear-gradient(135deg, #3F8EA6 0%, #6A5FB0 100%);
+  --sidebar-w:  64px;
   --topbar-h:   52px;
 }
 
@@ -152,6 +147,21 @@ html, body, #root {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* ── Aurora backdrop (dark theme) ───────────────────────────────────── */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 620px at 12% -8%, rgba(64, 145, 160, 0.38), transparent 60%),
+    radial-gradient(880px 600px at 88% -10%, rgba(112, 86, 180, 0.32), transparent 60%),
+    radial-gradient(1100px 700px at 50% 115%, rgba(178, 120, 52, 0.20), transparent 62%);
+}
+[data-theme="light"] body::before { display: none; }
+:root #root, [data-theme="dark"] #root { background: transparent; }
 
 /* Scrollbars */
 ::-webkit-scrollbar            { width: 7px; height: 7px; }
@@ -180,11 +190,11 @@ input, select, textarea { font-family: inherit; }
 
 /* ── Modern Premium Glassmorphism & Animation Utilities ───────────────── */
 :root {
-  --glass-bg: rgba(22, 28, 38, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.05);
-  --glow-accent: 0 0 15px rgba(47, 129, 247, 0.3);
-  --glow-danger: 0 0 15px rgba(218, 54, 51, 0.3);
-  --glow-success: 0 0 15px rgba(35, 134, 54, 0.3);
+  --glass-bg: rgba(15, 21, 31, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glow-accent: 0 0 15px rgba(124, 199, 220, 0.28);
+  --glow-danger: 0 0 15px rgba(194, 80, 60, 0.30);
+  --glow-success: 0 0 15px rgba(87, 217, 163, 0.30);
 }
 
 [data-theme="light"] {
@@ -229,19 +239,19 @@ input, select, textarea { font-family: inherit; }
 
 @keyframes glow-pulse {
   0%, 100% {
-    box-shadow: 0 0 5px rgba(47, 129, 247, 0.2), 0 0 10px rgba(47, 129, 247, 0.1);
+    box-shadow: 0 0 5px rgba(124, 199, 220, 0.2), 0 0 10px rgba(124, 199, 220, 0.1);
   }
   50% {
-    box-shadow: 0 0 15px rgba(47, 129, 247, 0.5), 0 0 20px rgba(47, 129, 247, 0.25);
+    box-shadow: 0 0 15px rgba(124, 199, 220, 0.5), 0 0 20px rgba(124, 199, 220, 0.25);
   }
 }
 
 @keyframes danger-glow-pulse {
   0%, 100% {
-    box-shadow: 0 0 5px rgba(218, 54, 51, 0.2);
+    box-shadow: 0 0 5px rgba(194, 80, 60, 0.2);
   }
   50% {
-    box-shadow: 0 0 15px rgba(218, 54, 51, 0.5);
+    box-shadow: 0 0 15px rgba(194, 80, 60, 0.5);
   }
 }
 
