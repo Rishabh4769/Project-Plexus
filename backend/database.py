@@ -285,6 +285,41 @@ def log_event(data: dict) -> int:
         return cur.lastrowid
 
 
+_AUTH_EVENT_TYPES = {
+    ("login", "success"): "access",
+    ("login", "failure"): "denied",
+    ("logout", "success"): "end",
+    ("setup", "success"): "creation",
+    ("setup", "failure"): "error",
+}
+
+
+def log_auth_event(action: str, outcome: str, username: str,
+                   src_ip: str | None, message: str) -> int:
+    """Write one PLEXUS auth outcome into the events table.
+
+    v3.2.0 Block 3: mirrors the applog auth records into the
+    normalized schema so the rule engine (Block 4) and event
+    search (Block 5) can work on them. event_type uses the
+    schema's CHECK vocabulary, mapped from (action, outcome).
+    Severity: 1 for success, 2 for failure. Returns the row id.
+    """
+    return log_event({
+        "timestamp": _utc_now_iso(),
+        "event_category": "authentication",
+        "event_action": action,
+        "event_type": _AUTH_EVENT_TYPES.get((action, outcome), "info"),
+        "outcome": outcome,
+        "severity_id": 1 if outcome == "success" else 2,
+        "source_type": "app",
+        "app": "plexus",
+        "user_name": username,
+        "src_ip": src_ip,
+        "message": message,
+        "raw": message,
+    })
+
+
 def get_sessions() -> list[dict]:
     with get_connection() as conn:
         rows = conn.execute("""
