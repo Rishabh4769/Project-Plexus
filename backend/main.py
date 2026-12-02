@@ -35,6 +35,7 @@ from backend.ratelimit import is_rate_limited, record_failed_attempt, reset_atte
 from backend.database import (
     get_alert,
     get_alerts,
+    get_event,
     get_graph_data,
     get_logs,
     get_log_stats,
@@ -53,6 +54,7 @@ from backend.database import (
     user_count,
     write_log,
 )
+from backend.rules import evaluate_event
 from backend.interfaces import get_interfaces, is_valid_interface
 from backend.logger import log as applog
 from backend.report import generate_pdf
@@ -269,9 +271,16 @@ def _record_auth_event(action: str, outcome: str, username: str,
     Never raises: event recording must not break authentication.
     """
     try:
-        log_auth_event(action, outcome, username, src_ip, message)
+        event_id = log_auth_event(action, outcome, username, src_ip,
+                                  message)
     except Exception:
-        pass
+        return
+    try:
+        event = get_event(event_id)
+        if event is not None:
+            evaluate_event(event)
+    except Exception:
+        pass  # rule evaluation must never break authentication
 
 
 @app.get("/api/auth/status")
