@@ -376,9 +376,9 @@
   transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.bar_tcp  { background: var(--proto-tcp-text); box-shadow: 0 0 8px rgba(121, 192, 255, 0.3); }
-.bar_udp  { background: var(--proto-udp-text); box-shadow: 0 0 8px rgba(126, 231, 135, 0.3); }
-.bar_icmp { background: var(--proto-icmp-text); box-shadow: 0 0 8px rgba(227, 179, 65, 0.3); }
+.bar_tcp  { background: var(--proto-tcp-text); box-shadow: 0 0 8px rgba(124, 199, 220, 0.30); }
+.bar_udp  { background: var(--proto-udp-text); box-shadow: 0 0 8px rgba(111, 207, 165, 0.30); }
+.bar_icmp { background: var(--proto-icmp-text); box-shadow: 0 0 8px rgba(210, 154, 74, 0.30); }
 .bar_ip   { background: var(--text-muted); }
 
 .protoCount, .protoPct {

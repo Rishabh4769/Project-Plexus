@@ -45,14 +45,15 @@
 }
 
 .primary {
-  background: var(--accent);
-  color: var(--text-inverse);
-  border-color: var(--accent);
+  background: var(--accent-grad);
+  color: #fff;
+  border-color: transparent;
 }
 
 .primary:not(:disabled):hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  background: var(--accent-grad);
+  filter: brightness(1.14);
+  border-color: transparent;
   transform: translateY(-1px);
 }
 
