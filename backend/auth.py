@@ -38,6 +38,9 @@ from backend.database import (
 # stored — a stolen database must not yield live session tokens.
 
 TOKEN_TTL_SECONDS = 8 * 60 * 60   # 8 hours
+# Absolute cap: no session lives past this, however active it is.
+# The idle TTL slides; the cap does not (OWASP session guidance).
+SESSION_ABSOLUTE_TTL_SECONDS = 24 * 60 * 60   # 24 hours
 TOKEN_BYTES       = 32             # 256-bit token
 
 
@@ -63,7 +66,9 @@ def verify_password(plaintext: str, stored_hash: str) -> bool:
 def create_session(username: str) -> str:
     purge_expired_sessions(time.time())
     token = secrets.token_hex(TOKEN_BYTES)
-    create_session_row(_hash_token(token), username, time.time() + TOKEN_TTL_SECONDS)
+    now = time.time()
+    create_session_row(_hash_token(token), username,
+                       now + TOKEN_TTL_SECONDS, created_at=now)
     return token
 
 
@@ -78,9 +83,54 @@ def validate_token(token: str) -> Optional[str]:
     row = get_session_row(_hash_token(token))
     if row is None or row["expires_at"] < time.time():
         return None
-    # Slide expiry on activity
-    touch_session(_hash_token(token), time.time() + TOKEN_TTL_SECONDS)
+    if not _within_absolute_cap(row):
+        return None
+    # Slide expiry on activity — never past the absolute cap.
+    touch_session(_hash_token(token), _capped_expiry(row))
     return row["username"]
+
+
+def _within_absolute_cap(row: dict) -> bool:
+    """False when the session has outlived the absolute cap.
+
+    Rows created before the cap existed carry created_at = migration
+    time (see database.init_db), so they are capped from then.
+    """
+    created = row.get("created_at")
+    if created is None:
+        return True
+    return time.time() - created <= SESSION_ABSOLUTE_TTL_SECONDS
+
+
+def _capped_expiry(row: dict) -> float:
+    """Idle-TTL expiry, shortened so it never crosses the absolute cap."""
+    expiry = time.time() + TOKEN_TTL_SECONDS
+    created = row.get("created_at")
+    if created is not None:
+        expiry = min(expiry, created + SESSION_ABSOLUTE_TTL_SECONDS)
+    return expiry
+
+
+def refresh_session(token: str) -> bool:
+    """Renew a session because its live stream is active.
+
+    Called periodically by the WebSocket handler: a streaming
+    dashboard is user activity, so the idle clock must not kill the
+    session under it. Returns False when the session is gone, idle-
+    expired or past the absolute cap — the caller then closes the
+    socket (4401) and the user logs in again.
+    """
+    if not token or len(token) != TOKEN_BYTES * 2 or not all(
+        c in "0123456789abcdef" for c in token
+    ):
+        return False
+    row = get_session_row(_hash_token(token))
+    if row is None or row["expires_at"] < time.time():
+        return False
+    if not _within_absolute_cap(row):
+        return False
+    touch_session(_hash_token(token), _capped_expiry(row))
+    return True
 
 
 def revoke_token(token: str) -> None:

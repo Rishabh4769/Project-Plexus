@@ -118,6 +118,16 @@ def init_db() -> None:
                 expires_at REAL NOT NULL
             )
         """)
+        # Session absolute-cap clock (2026-12-02): created_at is written
+        # once at login and never slides. Rows predating the column get
+        # the migration moment as their start — a one-time grace.
+        _sess_cols = {r[1] for r in c.execute("PRAGMA table_info(sessions)")}
+        if "created_at" not in _sess_cols:
+            c.execute("ALTER TABLE sessions ADD COLUMN created_at REAL")
+            c.execute(
+                "UPDATE sessions SET created_at = ? WHERE created_at IS NULL",
+                (datetime.datetime.now(datetime.timezone.utc).timestamp(),),
+            )
         # Indexes for common query patterns
         c.execute("CREATE INDEX IF NOT EXISTS idx_packets_session ON packets(session_id)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_logs_source    ON app_logs(source)")
@@ -813,11 +823,13 @@ def get_session_summary(session_id: str) -> dict:
 
 # ── Session management (persistent, multi-worker safe) ────────────────── #
 
-def create_session_row(token_hash: str, username: str, expires_at: float) -> None:
+def create_session_row(token_hash: str, username: str, expires_at: float,
+                       created_at: float | None = None) -> None:
     with get_connection() as conn:
         conn.execute(
-            "INSERT OR REPLACE INTO sessions (token_hash, username, expires_at) VALUES (?, ?, ?)",
-            (token_hash, username, expires_at),
+            "INSERT OR REPLACE INTO sessions (token_hash, username, expires_at, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (token_hash, username, expires_at, created_at),
         )
         conn.commit()
 
@@ -825,7 +837,7 @@ def create_session_row(token_hash: str, username: str, expires_at: float) -> Non
 def get_session_row(token_hash: str) -> dict | None:
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT username, expires_at FROM sessions WHERE token_hash = ?",
+            "SELECT username, expires_at, created_at FROM sessions WHERE token_hash = ?",
             (token_hash,),
         ).fetchone()
     return dict(row) if row else None
