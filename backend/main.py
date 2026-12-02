@@ -45,6 +45,7 @@ from backend.database import (
     get_top_talkers,
     init_db,
     log_alert,
+    log_auth_event,
     log_packet,
     list_alerts,
     search_packets,
@@ -261,18 +262,34 @@ async def _queue_broadcaster() -> None:
 # PUBLIC ENDPOINTS (no auth)
 # ═══════════════════════════════════════════════════════════════════════
 
+def _record_auth_event(action: str, outcome: str, username: str,
+                       src_ip: str | None, message: str) -> None:
+    """Mirror an auth outcome into the events table (Block 3).
+
+    Never raises: event recording must not break authentication.
+    """
+    try:
+        log_auth_event(action, outcome, username, src_ip, message)
+    except Exception:
+        pass
+
+
 @app.get("/api/auth/status")
 async def auth_status():
     return {"setup_required": user_count() == 0}
 
 
 @app.post("/api/auth/setup")
-async def auth_setup(body: SetupRequest):
+async def auth_setup(body: SetupRequest, request: Request):
     ok, msg = register_first_user(body.username, body.password)
     if not ok:
         applog.warning("auth", f"Setup failed: {msg}", username=body.username)
+        _record_auth_event("setup", "failure", body.username, request.client.host if request.client else "unknown",
+                           f"Setup failed: {msg}")
         raise HTTPException(status_code=400, detail=msg)
     applog.info("auth", "First admin account created", username=body.username)
+    _record_auth_event("setup", "success", body.username, request.client.host if request.client else "unknown",
+                       "First admin account created")
     return {"message": msg}
 
 
@@ -283,14 +300,20 @@ async def auth_login(body: LoginRequest, request: Request):
     rl_key = f"{client_ip}:{body.username.strip().lower()}"
     if is_rate_limited(rl_key):
         applog.warning("auth", "Login rate-limited", username=body.username)
+        _record_auth_event("login", "failure", body.username, client_ip,
+                           "Login rate-limited")
         raise HTTPException(status_code=429, detail="Too many attempts — try again in a minute")
     ok, result = login(body.username, body.password)
     if not ok:
         record_failed_attempt(rl_key)
         applog.warning("auth", "Failed login attempt", username=body.username, detail=result)
+        _record_auth_event("login", "failure", body.username, client_ip,
+                           "Failed login attempt")
         raise HTTPException(status_code=401, detail=result)
     reset_attempts(rl_key)
     applog.info("auth", "User logged in", username=body.username)
+    _record_auth_event("login", "success", body.username, client_ip,
+                       "User logged in")
     return {"token": result, "username": body.username}
 
 
@@ -304,6 +327,8 @@ async def auth_logout(
     _username: str = Depends(require_auth),
 ):
     applog.info("auth", "User logged out", username=_username)
+    _record_auth_event("logout", "success", _username, None,
+                       "User logged out")
     revoke_token(x_token)
     return {"message": "Logged out"}
 
