@@ -206,7 +206,11 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
-def log_alert(data: tuple) -> None:
+def log_alert(data: tuple, *, rule_id: str | None = None,
+              rule_name: str | None = None,
+              severity_id: int | None = None,
+              mitre: tuple | None = None,
+              event_id: int | None = None) -> None:
     """data = (timestamp, src_ip, alert_type, description, session_id)
 
     v3.2.0 Block 2: occurrence counting. A repeat fire with the same
@@ -232,16 +236,20 @@ def log_alert(data: tuple) -> None:
                 (timestamp, existing["id"]),
             )
         else:
-            mitre = ALERT_MITRE.get(alert_type, (None, None, None))
+            if mitre is None:
+                mitre = ALERT_MITRE.get(alert_type, (None, None, None))
             conn.execute(
                 "INSERT INTO alerts (timestamp, src_ip, alert_type, description, session_id, "
                 "ingested_at, severity_id, first_seen, last_seen, "
-                "mitre_tactic, mitre_technique_id, mitre_technique_name) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "mitre_tactic, mitre_technique_id, mitre_technique_name, "
+                "rule_id, rule_name, event_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (timestamp, src_ip, alert_type, description, session_id,
                  _utc_now_iso(),
+                 severity_id if severity_id is not None else
                  ALERT_SEVERITY_ID.get(alert_type, DEFAULT_ALERT_SEVERITY_ID),
-                 timestamp, timestamp, mitre[0], mitre[1], mitre[2]),
+                 timestamp, timestamp, mitre[0], mitre[1], mitre[2],
+                 rule_id, rule_name, event_id),
             )
         conn.commit()
 
@@ -318,6 +326,14 @@ def log_auth_event(action: str, outcome: str, username: str,
         "message": message,
         "raw": message,
     })
+
+
+def get_event(event_id: int) -> dict | None:
+    """Fetch one stored event by row id (Block 4: rule triggers)."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM events WHERE id = ?",
+                           (event_id,)).fetchone()
+    return dict(row) if row is not None else None
 
 
 def get_sessions() -> list[dict]:
