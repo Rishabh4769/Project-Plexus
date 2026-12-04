@@ -1,4 +1,4 @@
-# ◈ PLEXUS v3.0 (NIDS Integrated — Security Hardened)
+# ◈ PLEXUS v3.1.0 (NIDS Integrated — Security Hardened)
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react)](https://react.dev)
@@ -10,7 +10,7 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-PLEXUS v3.0 is a state-of-the-art **Network Intrusion Detection System (NIDS)** and traffic monitoring suite. Combining real-time Scapy packet capturing, bidirectional network flow aggregation, and a tuned **XGBoost machine learning classifier** trained on the *CICIDS2017* benchmark dataset, PLEXUS delivers live threat detection and native desktop alerts. See [VERSION.md](VERSION.md) for the v3.0.0 security-hardening changelog and [flow.md](flow.md) for the detection-pipeline workflows.
+PLEXUS v3.1.0 is a state-of-the-art **Network Intrusion Detection System (NIDS)** and traffic monitoring suite. Combining real-time Scapy packet capturing, bidirectional network flow aggregation, and a tuned **XGBoost machine learning classifier** trained on the *CICIDS2017* benchmark dataset, PLEXUS delivers live threat detection and native desktop alerts. See [VERSION.md](VERSION.md) for the full version history and [flow.md](flow.md) for the detection-pipeline workflows.
 
 ---
 
@@ -29,8 +29,9 @@ PLEXUS v3.0 is a state-of-the-art **Network Intrusion Detection System (NIDS)** 
 * **Extended Detection Rules:** SYN-flood detection (500+ bare SYNs / 10 s window), DNS-tunneling heuristic (overlong / high-entropy query names), and ARP-spoofing detection (IP→MAC change tracking) — all evaluated per-packet alongside port-scan and flood rules.
 * **Incident Correlation:** Alerts from the same source IP roll up into incidents with severity scoring (critical / high / medium / low) — SOC-analyst-style triage instead of alert noise.
 * **Threat-Intel Enrichment:** Source IPs are checked against a local blocklist (`backend/data/blocklist.txt`); hits are tagged `[blocklisted]` on the alert.
-* **Tested & CI-gated:** 89 pytest tests (auth, database, rate limiting, detection boundaries, PDF reports, Docker/CORS config) run on every push via GitHub Actions — no root or network required.
-* **One-Command Deploy:** `docker compose up --build` runs the full stack (FastAPI + nginx-served React UI) with live-capture capabilities granted to the container.
+* **SIEM Event Layer:** A benchmarked events table (OCSF-aligned severity, MITRE tactic/technique split) records authentication events; a JSON rule engine (threshold, sequence, blocklist) fires alerts from them — failed-login burst (T1110), burst-then-success (T1078), blocklist hit (T1071). Alerts carry a full lifecycle: occurrence-count dedupe, analyst-editable severity, status and notes.
+* **Tested & CI-gated:** 120 pytest tests (auth, database, events, rule engine, rate limiting, detection boundaries, PDF reports) run on every push via GitHub Actions — no root or network required.
+* **One-Command Native Run:** `./PLEXUS.sh` runs the full stack natively (FastAPI + Vite React UI); `./stop-plexus.sh` stops it even if the launcher terminal is already gone.
 
 ---
 
@@ -47,7 +48,7 @@ flowchart LR
     Q --> INC[Incident correlator\nseverity scoring]
     INC --> WS[WebSocket /ws/stream]
     INC --> DB[(SQLite\npackets · alerts · logs)]
-    WS --> UI[React dashboard\n:8080 via nginx]
+    WS --> UI[React dashboard\n:5173 via Vite]
     UI -->|/api| API[FastAPI :8000]
     API --> DB
     API --> PDF[Night Dossier PDF]
@@ -64,6 +65,8 @@ Project-Plexus/
 │   ├── database.py         # SQLite parameterized queries layer (PLEXUS_DB_PATH-overridable)
 │   ├── incidents.py        # Alert→incident correlation + severity scoring
 │   ├── threatintel.py      # Local blocklist enrichment (backend/data/blocklist.txt)
+│   ├── rules.py            # JSON rule engine over the events table (threshold / sequence / blocklist)
+│   ├── rules.json          # Rule definitions (failed-login burst, burst-then-success, blocklist hit)
 │   ├── main.py             # FastAPI entrypoint, routes, & WebSocket broadcaster
 │   ├── notifications.py    # Zero-dependency OS desktop notifications
 │   ├── report.py           # PDF report builder (ReportLab)
@@ -79,9 +82,9 @@ Project-Plexus/
 │   ├── Dockerfile          # Multi-stage: node build → nginx serve
 │   ├── package.json
 │   └── index.html
-├── tests/                  # 89 pytest tests (no root/network needed)
+├── tests/                  # 120 pytest tests (no root/network needed)
 ├── .github/workflows/ci.yml  # CI: backend tests + frontend build on push/PR
-├── docker-compose.yml      # One-command deploy (backend + frontend)
+├── docker-compose.yml      # Parked Docker deploy (backend + frontend) — returns ~v7–v8
 ├── ml/
 │   ├── artifacts/          # Serialized models, scalers, feature specs, & metrics
 │   │   ├── model.joblib    # Trained XGBoost model
@@ -98,6 +101,7 @@ Project-Plexus/
 ├── flow.md                 # Detection workflows, data-flow & latency notes
 ├── VERSION.md              # Version history, bugs & fixes
 ├── PLEXUS.sh               # Root orchestration launch script (Backend + Frontend)
+├── stop-plexus.sh          # Stop a running backend + frontend, even if the launcher died
 └── README.md
 ```
 
@@ -132,18 +136,20 @@ Project-Plexus/
 Simply run the unified orchestration script from the project root:
 
 ```bash
-sudo ./PLEXUS.sh
+./PLEXUS.sh
 ```
 
 The script will automatically:
 1. Initialize a Python virtual environment (`.venv`) and install backend dependencies.
 2. Install React frontend packages via npm.
-3. Start the FastAPI backend server on `http://127.0.0.1:8000` (prompting for sudo to capture interfaces).
+3. Start the FastAPI backend server on `http://127.0.0.1:8000` (the script arranges capture privileges itself — the backend never runs as root).
 4. Run the React Vite development server on `http://localhost:5173` and open your browser.
 
-To stop both servers cleanly, press `Ctrl+C` in your terminal.
+To stop both servers cleanly, press `Ctrl+C` in the launcher terminal — or run `./stop-plexus.sh` from any terminal, which also stops a backend whose launcher is already gone.
 
-### Docker (one-command deploy)
+### Docker (parked — returns around v7–v8)
+
+As of v3.1.0 (2026-11-23) PLEXUS runs and is tested **natively**; the Docker setup below is parked, not the current run path. The Compose and Docker files remain in the repo for the planned Docker phase.
 
 ```bash
 docker compose up --build
@@ -201,12 +207,12 @@ Interactive OpenAPI documentation is hosted at `http://127.0.0.1:8000/api/docs` 
 
 User accounts are stored in the `users` table inside `network_traffic.db` (project root). If you cannot log in and cannot recover the credentials, reset the login database:
 
-1. Stop the backend (`Ctrl+C` in its terminal).
+1. Stop the backend (`Ctrl+C` in its terminal, or `./stop-plexus.sh`).
 2. Delete the database file:
    ```bash
    rm network_traffic.db
    ```
-3. Restart with `sudo ./PLEXUS.sh`.
+3. Restart with `./PLEXUS.sh`.
 4. With no users left in the database, PLEXUS returns to its first-run state — use the initial-setup screen to create a new admin user.
 
 > Note: deleting `network_traffic.db` also wipes captured packets, alerts, and session history. Back it up first if that history matters.

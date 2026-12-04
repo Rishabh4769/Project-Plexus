@@ -1,5 +1,10 @@
 # PLEXUS — Version History
 
+## Unreleased
+
+- Launcher stale-backend fix (2026-12-04): PLEXUS.sh kills any stale backend holding port 8000 before starting (TERM, grace, then KILL), cleanup now fires on every exit, and stop-plexus.sh stops a running stack even if the launcher died. Ships with v3.2.0.
+- Documentation refresh (2026-12-04): README, VERSION, CHANGES, flow.md and MD/Structure.md aligned to the native-first structure; PLEXUS.sh banner and the FastAPI version string now read 3.1.0.
+
 ## v3.1.0 — Native Release (2026-11-23)
 
 - Native-first: PLEXUS runs and is tested natively on macOS; Docker deferred to roughly v7-v8 (Docker files parked in the repo, not deleted).
@@ -7,10 +12,9 @@
 - Reference docs added under docs/: SIEM feature research and the professional schema benchmark (ECS / OCSF / Wazuh / Splunk CIM / Zeek).
 - Groundwork for v3.2.0 included: benchmarked events table and alert lifecycle columns added to the SQLite schema (additive migration; full suite 90 tests passing).
 
-## v3.0.1 — Detection Reliability + Laya Beta (unreleased, 2026-09-24)
+## v3.0.1 — Detection Reliability + Laya Beta (2026-09-24; shipped in the v3.1.0 line)
 
-Deadline-driven repair pass on the v3.0.0 codebase. Not yet gated — do not
-tag until the full Mac test gate passes.
+Deadline-driven repair pass on the v3.0.0 codebase. No separate v3.0.1 tag was cut; these changes shipped with the v3.1.0 native release.
 
 ### Fixed
 
@@ -62,8 +66,7 @@ tag until the full Mac test gate passes.
   not an attack threshold — remove or relabel before release.
 - Missing auth returns 422 (required header) instead of 401 on some
   routes; `/interfaces` failures are silently swallowed to `[]`.
-- `PLEXUS.sh` still labels itself v2.0; macOS capture-privilege story
-  (`setcap` is Linux-only) is unresolved.
+- ~~`PLEXUS.sh` still labels itself v2.0~~ — fixed 2026-12-04 (banner now reads v3.1.0). ~~macOS capture-privilege story unresolved~~ — resolved 2026-12-02: ChmodBPF + `access_bpf` verified working; the empty-capture fault was the interface selector defaulting to an inactive adapter, fixed in the UI.
 
 ---
 

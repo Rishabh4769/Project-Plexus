@@ -1,7 +1,7 @@
 # Project Structure: PLEXUS + NIDS Model Integration
 
-**Stack:** FastAPI + Scapy (backend) · React (frontend) · SQLite · scikit-learn/XGBoost (model, planned)
-**Status:** Scanner implemented (capture, auth, WebSocket streaming, PDF reports, rule-based alerts). Model + integration planned — see PRD.md.
+**Stack:** FastAPI + Scapy (backend) · React (frontend) · SQLite · scikit-learn/XGBoost (model)
+**Status:** Shipped through v3.1.0 — scanner, ML NIDS, incident correlation and the SIEM event layer are all implemented. See PRD.md for the original ML plan, retained as a record.
 
 ---
 
@@ -11,8 +11,8 @@
 PLEXUS/
 ├── backend/                   # FastAPI + Scapy — implemented
 ├── frontend/                  # React — implemented
-├── ml/                        # NEW — model training + inference (not yet created)
-├── data/                      # NEW — CICIDS2017 subset, sample PCAPs (not yet created)
+├── ml/                        # model training + inference — implemented
+├── data/                      # CICIDS2017 subset, sample PCAPs
 ├── MD/
 │   ├── PRD.md
 │   └── Structure.md
@@ -34,11 +34,16 @@ backend/
 ├── __init__.py
 ├── main.py                    # FastAPI app: REST endpoints, WebSocket (/ws/stream), lifespan/session mgmt
 ├── sniffer.py                 # PacketSniffer — Scapy capture loop + existing rule-based alerts
-├── database.py                # SQLite layer, all queries parameterised — tables: packets, alerts, users, app_logs
+├── database.py                # SQLite layer, all queries parameterised — tables: packets, alerts, events, users, sessions, app_logs
 ├── auth.py                    # Token-based auth (bcrypt), login/register/revoke/validate
 ├── interfaces.py              # Network interface discovery + whitelist validation
 ├── report.py                  # PDF report generation (ReportLab)
 ├── logger.py                  # App-level logging → app_logs table
+├── incidents.py               # Alert→incident correlation + severity scoring
+├── notifications.py           # OS desktop notifications (osascript / notify-send)
+├── threatintel.py             # Local blocklist enrichment
+├── rules.py                   # JSON rule engine over the events table
+├── rules.json                 # Rule definitions (threshold / sequence / blocklist)
 └── requirements.txt
 ```
 
