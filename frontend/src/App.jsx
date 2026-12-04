@@ -119,7 +119,7 @@ export default function App() {
 
           {activeTab === "packets" && (
             <div className={styles.padded}>
-              <PacketTable packets={packets} sessionId={sessionId} />
+              <PacketTable packets={packets} sessionId={sessionId} onPivot={handlePivot} />
             </div>
           )}
 

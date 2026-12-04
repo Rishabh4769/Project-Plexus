@@ -20,7 +20,7 @@ function portLabel(port) {
   return PORT_NAMES[port] ? `${port} (${PORT_NAMES[port]})` : String(port);
 }
 
-export default function PacketTable({ packets, sessionId }) {
+export default function PacketTable({ packets, sessionId, onPivot }) {
   const [filter,        setFilter]        = useState({ protocol: null, src_ip: null, dst_ip: null, src_port: null, dst_port: null, flags: null });
   const [selected,      setSelected]      = useState(null);
   const [searchResults, setSearchResults] = useState(null);  // null = live mode
@@ -126,6 +126,7 @@ export default function PacketTable({ packets, sessionId }) {
                       row={row}
                       selected={selected?.id === row.id || (selected === row)}
                       onClick={() => setSelected(selected === row ? null : row)}
+                      onPivot={onPivot}
                     />
                   ))
                 )}
@@ -150,7 +151,7 @@ const PROTO_ROW_CLASS = {
   IP:   styles.protoIp,
 };
 
-function PacketRow({ row, selected, onClick }) {
+function PacketRow({ row, selected, onClick, onPivot }) {
   return (
     <tr
       className={`${styles.row} ${PROTO_ROW_CLASS[row.protocol] ?? ""} ${selected ? styles.rowSelected : ""}`}
@@ -160,9 +161,15 @@ function PacketRow({ row, selected, onClick }) {
       aria-selected={selected}
     >
       <td className={styles.mono}>{row.timestamp}</td>
-      <td className={styles.mono}>{row.src_ip}</td>
+      <td className={styles.mono}>{onPivot && row.src_ip
+        ? <button type="button" className={styles.pivotLink} title="Open in Timeline"
+                  onClick={(e) => { e.stopPropagation(); onPivot("ip", row.src_ip); }}>{row.src_ip}</button>
+        : row.src_ip}</td>
       <td className={styles.mono}>{row.src_port || "—"}</td>
-      <td className={styles.mono}>{row.dst_ip || "—"}</td>
+      <td className={styles.mono}>{onPivot && row.dst_ip
+        ? <button type="button" className={styles.pivotLink} title="Open in Timeline"
+                  onClick={(e) => { e.stopPropagation(); onPivot("ip", row.dst_ip); }}>{row.dst_ip}</button>
+        : (row.dst_ip || "—")}</td>
       <td className={styles.mono}>{portLabel(row.dst_port)}</td>
       <td>
         <span className={`${styles.protoTag} ${PROTO_ROW_CLASS[row.protocol] ?? styles.protoIp}`}>

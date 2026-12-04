@@ -34,17 +34,24 @@ export default function TimelinePage({ initialPivot }) {
   const [loading, setLoading] = useState(false);
 
   const [filters, setFilters] = useState(
-    { category: "", outcome: "", user: "", src_ip: "", q: "" });
+    { category: "", outcome: "", user: "", src_ip: "", q: "", from: "", to: "" });
   const [results, setResults] = useState(null);
   const [searchError, setSearchError] = useState("");
 
-  async function runTimeline(pivotMode, pivotValue) {
+  async function runTimeline(pivotMode, pivotValue, presetId) {
     const v = (pivotValue || "").trim();
     if (!v) { setError("Enter an IP address or a user name to pivot on."); return; }
     setLoading(true); setError("");
     try {
-      const res = await api.get(
-        `/timeline?${pivotMode}=${encodeURIComponent(v)}&limit=1000`);
+      const hrs = PRESETS.find((p) => p.id === (presetId ?? preset))?.hours;
+      let url = `/timeline?${pivotMode}=${encodeURIComponent(v)}&limit=1000`;
+      if (hrs) {
+        const to = new Date();
+        const from = new Date(to.getTime() - hrs * 3600 * 1000);
+        url += `&from=${encodeURIComponent(from.toISOString())}`;
+        url += `&to=${encodeURIComponent(to.toISOString())}`;
+      }
+      const res = await api.get(url);
       if (!res.ok) throw new Error(`Timeline request failed (${res.status})`);
       const data = await res.json();
       setItems(data.items || []);
@@ -70,7 +77,10 @@ export default function TimelinePage({ initialPivot }) {
     params.set("limit", "200");
     try {
       const res = await api.get(`/events?${params.toString()}`);
-      if (!res.ok) throw new Error(`Event search failed (${res.status})`);
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.detail || `Event search failed (${res.status})`);
+      }
       setResults(await res.json());
     } catch (e) {
       setSearchError(e.message || "Event search failed");
@@ -78,10 +88,7 @@ export default function TimelinePage({ initialPivot }) {
     }
   }
 
-  const hours = PRESETS.find((p) => p.id === preset)?.hours;
-  const shown = items
-    ? items.filter((i) => !hours || i.ts_epoch >= Date.now() / 1000 - hours * 3600)
-    : null;
+  const shown = items;  // preset window is applied server-side (from/to)
 
   return (
     <div className={styles.root}>
@@ -115,11 +122,11 @@ export default function TimelinePage({ initialPivot }) {
           {PRESETS.map((p) => (
             <button key={p.id}
                     className={preset === p.id ? styles.chipOn : styles.chip}
-                    onClick={() => setPreset(p.id)}>{p.label}</button>
+                    onClick={() => { setPreset(p.id); if (value.trim()) runTimeline(mode, value, p.id); }}>{p.label}</button>
           ))}
           {shown && (
             <span className={styles.count}>
-              {shown.length} of {items.length} rows in window
+              {items.length} rows in window
             </span>
           )}
         </div>
@@ -165,6 +172,12 @@ export default function TimelinePage({ initialPivot }) {
                  onChange={(e) => setFilters({ ...filters, user: e.target.value })} />
           <input className={styles.input} placeholder="Source IP" value={filters.src_ip}
                  onChange={(e) => setFilters({ ...filters, src_ip: e.target.value })} />
+          <input className={styles.input} type="datetime-local" value={filters.from}
+                 onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+                 aria-label="From time" />
+          <input className={styles.input} type="datetime-local" value={filters.to}
+                 onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+                 aria-label="To time" />
           <input className={styles.input} placeholder="Free text (message / raw)"
                  value={filters.q}
                  onChange={(e) => setFilters({ ...filters, q: e.target.value })}
