@@ -40,6 +40,8 @@ BACKEND_PID=""
 FRONTEND_PID=""
 
 cleanup() {
+  [ -n "$CLEANED_UP" ] && return 0
+  CLEANED_UP=1
   echo ""
   echo -e "${YELLOW}[stop]${RESET} Shutting down…"
   [ -n "$FRONTEND_PID" ] && kill "$FRONTEND_PID" 2>/dev/null
@@ -49,7 +51,29 @@ cleanup() {
   echo -e "${GREEN}[done]${RESET} PLEXUS stopped."
   exit 0
 }
-trap cleanup INT TERM
+trap cleanup EXIT INT TERM
+
+# ── Kill any stale backend from a previous run ────────────────────────
+# A PLEXUS.sh exit that skips the cleanup trap leaves uvicorn orphaned;
+# without this check every restart stacks another backend on port 8000
+# (found 2026-12-04: three live backends, ~41h runaway capture).
+stale_pids() {
+  lsof -tiTCP:8000 -sTCP:LISTEN 2>/dev/null
+}
+
+if stale=$(stale_pids) && [ -n "$stale" ]; then
+  echo -e "${YELLOW}[setup]${RESET}  Stale backend on :8000 (PID $stale) — stopping it first…"
+  kill $stale 2>/dev/null || true
+  for _ in $(seq 1 10); do
+    sleep 0.5
+    stale_pids >/dev/null 2>&1 || break
+  done
+  if stale=$(stale_pids) && [ -n "$stale" ]; then
+    echo -e "${YELLOW}[setup]${RESET}  Still holding :8000 — force-killing PID $stale"
+    kill -9 $stale 2>/dev/null || true
+    sleep 1
+  fi
+fi
 
 # ── Start backend ──────────────────────────────────────────────────────
 echo -e "${GREEN}[backend]${RESET} Starting API server on ${BOLD}http://127.0.0.1:8000${RESET}…"
