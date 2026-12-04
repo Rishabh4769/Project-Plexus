@@ -63,12 +63,12 @@ export default function TrafficChart({ sessionId, capturing }) {
 
   // Derive chart colours from the current theme
   const isDark      = theme === "dark";
-  const gridColor   = isDark ? "#1C2333" : "#E8ECF0";
-  const tickColor   = isDark ? "#484F58" : "#9EA7B3";
-  const tooltipBg   = isDark ? "#1C2333" : "#FFFFFF";
-  const tooltipText = isDark ? "#E6EDF3" : "#1F2328";
-  const tooltipBdr  = isDark ? "#2A3347" : "#D0D7DE";
-  const legendColor = isDark ? "#8B949E" : "#57606A";
+  const gridColor   = isDark ? "rgba(255,255,255,0.07)" : "#E8ECF0";
+  const tickColor   = isDark ? "#66788C" : "#9EA7B3";
+  const tooltipBg   = isDark ? "#131A26" : "#FFFFFF";
+  const tooltipText = isDark ? "#EEF2F7" : "#1F2328";
+  const tooltipBdr  = isDark ? "rgba(255,255,255,0.14)" : "#D0D7DE";
+  const legendColor = isDark ? "#9FB0C1" : "#57606A";
 
   // ── Empty / loading states ──────────────────────────────────────────── #
   if (!sessionId) {
@@ -120,8 +120,8 @@ export default function TrafficChart({ sessionId, capturing }) {
       {
         label:           "Packets / interval",
         data:            data.packets,
-        borderColor:     "#2F81F7",
-        backgroundColor: "rgba(47,129,247,0.1)",
+        borderColor:     "#7CC7DC",
+        backgroundColor: "rgba(124,199,220,0.10)",
         fill:            true,
         tension:         0.4,
         pointRadius:     3,
@@ -131,8 +131,8 @@ export default function TrafficChart({ sessionId, capturing }) {
       {
         label:           "Alerts / interval",
         data:            data.alerts,
-        borderColor:     "rgba(218,54,51,0.35)",
-        backgroundColor: "rgba(218,54,51,0.08)",
+        borderColor:     "rgba(194,80,60,0.40)",
+        backgroundColor: "rgba(194,80,60,0.08)",
         fill:            true,
         tension:         0.4,
         borderWidth:     2,
@@ -143,15 +143,15 @@ export default function TrafficChart({ sessionId, capturing }) {
         pointHoverRadius: 7,
         pointBackgroundColor: (ctx) => {
           const sev = data.alert_severity?.[ctx.dataIndex];
-          if (sev === "critical") return "#DA3633";
-          if (sev === "normal")   return "#E3B341";
-          return "rgba(218,54,51,0.4)";
+          if (sev === "critical") return "#C2503C";
+          if (sev === "normal")   return "#D29A4A";
+          return "rgba(194,80,60,0.4)";
         },
         pointBorderColor: (ctx) => {
           const sev = data.alert_severity?.[ctx.dataIndex];
-          if (sev === "critical") return "#8F1D1D";
-          if (sev === "normal")   return "#9A6E14";
-          return "rgba(218,54,51,0.4)";
+          if (sev === "critical") return "#7E2A20";
+          if (sev === "normal")   return "#8A6420";
+          return "rgba(194,80,60,0.4)";
         },
       },
     ],

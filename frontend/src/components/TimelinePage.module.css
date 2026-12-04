@@ -1,0 +1,97 @@
+/* TimelinePage — Aurora Glass (design chosen 2026-12-02).
+   Scoped to this page until the full-app Aurora restyle lands. */
+
+.root {
+  border-radius: 18px;
+  padding: 20px 22px 24px;
+  color: #eef2f7;
+  background:
+    radial-gradient(600px 300px at 15% -5%, rgba(64, 145, 160, 0.38), transparent 60%),
+    radial-gradient(700px 340px at 85% 0%, rgba(112, 86, 180, 0.32), transparent 60%),
+    radial-gradient(500px 260px at 55% 110%, rgba(178, 120, 52, 0.20), transparent 60%),
+    #0b0f16;
+}
+
+.title { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+.sub { color: #9fb0c1; font-size: 13px; margin: 0 0 16px; }
+
+.panel {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  margin-bottom: 14px;
+}
+.panelTitle {
+  font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: #9fb0c1; font-weight: 600; margin: 0 0 12px;
+}
+
+.pivotRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.modeToggle { display: flex; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.11); border-radius: 999px; padding: 3px; }
+.mode, .modeOn {
+  font: inherit; font-size: 12.5px; padding: 5px 13px; border: none;
+  border-radius: 999px; background: transparent; color: #9fb0c1; cursor: pointer;
+}
+.modeOn { background: linear-gradient(135deg, #3f8ea6, #6a5fb0); color: #fff; font-weight: 600; }
+
+.pivotInput, .input {
+  font: inherit; font-size: 13px; color: #eef2f7;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px; padding: 8px 12px; outline: none;
+}
+.pivotInput { flex: 1; min-width: 200px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pivotInput:focus, .input:focus { border-color: #5b9bd5; }
+.input option { color: #14181d; }
+
+.goBtn {
+  font: inherit; font-size: 13px; font-weight: 600; color: #fff;
+  background: linear-gradient(135deg, #3f8ea6, #6a5fb0);
+  border: none; border-radius: 10px; padding: 9px 16px; cursor: pointer;
+}
+.goBtn:disabled { opacity: 0.55; cursor: default; }
+
+.presetRow { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+.chip, .chipOn {
+  font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: transparent;
+  color: #9fb0c1; cursor: pointer;
+}
+.chipOn { background: rgba(255, 255, 255, 0.14); color: #eef2f7; font-weight: 600; }
+.count { font-size: 12px; color: #9fb0c1; margin-left: auto; }
+
+.error {
+  margin-top: 12px; font-size: 13px; color: #f0b3aa;
+  background: rgba(194, 80, 60, 0.16); border: 1px solid rgba(194, 80, 60, 0.45);
+  border-radius: 10px; padding: 8px 12px;
+}
+.empty { margin-top: 12px; font-size: 13px; color: #9fb0c1; }
+
+.tlList { margin-top: 8px; }
+.tlRow {
+  display: flex; gap: 12px; align-items: baseline;
+  padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+}
+.kindPacket, .kindEvent, .kindAlert {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+  padding: 2px 8px; border-radius: 6px; white-space: nowrap;
+}
+.kindPacket { background: rgba(255, 255, 255, 0.10); color: #9fb0c1; }
+.kindEvent { background: linear-gradient(135deg, #3f8ea6, #6a5fb0); color: #fff; }
+.kindAlert { background: #c2503c; color: #fff; }
+.tlTime { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: #9fb0c1; white-space: nowrap; }
+.tlSummary { min-width: 0; }
+
+.filterRow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.filterRow .input { flex: 1; min-width: 130px; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.table th {
+  text-align: left; color: #9fb0c1; font-weight: 500; font-size: 11px;
+  letter-spacing: 0.05em; text-transform: uppercase; padding: 4px 8px 6px 0;
+}
+.table td { padding: 6px 8px 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }

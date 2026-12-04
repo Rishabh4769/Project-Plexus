@@ -142,3 +142,9 @@
 .protoTag.protoUdp  { background: var(--proto-udp);  color: var(--proto-udp-text);  }
 .protoTag.protoIcmp { background: var(--proto-icmp); color: var(--proto-icmp-text); }
 .protoTag.protoIp   { background: var(--proto-ip);   color: var(--proto-ip-text);   }
+
+.pivotLink {
+  font: inherit; color: var(--accent, #5b9bd5); background: none; border: none;
+  padding: 0; cursor: pointer; text-decoration: underline dotted;
+}
+.pivotLink:hover { text-decoration: underline; }

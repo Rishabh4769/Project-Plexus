@@ -5,6 +5,7 @@ import CaptureBar       from "./components/CaptureBar";
 import Dashboard        from "./components/Dashboard";
 import PacketTable      from "./components/PacketTable";
 import AlertsPage       from "./components/AlertsPage";
+import TimelinePage     from "./components/TimelinePage";
 import TrafficChart     from "./components/TrafficChart";
 import Sessions         from "./components/Sessions";
 import LoginPage        from "./pages/LoginPage";
@@ -16,6 +17,8 @@ import styles           from "./App.module.css";
 export default function App() {
   const { user, checked, logout } = useAuth();
   const [activeTab,      setActiveTab]      = useState("dashboard");
+  const [pivot, setPivot] = useState(null);
+  const handlePivot = (kind, value) => { setPivot({ kind, value }); setActiveTab("timeline"); };
   // graphSessionId: the session currently shown in the graph tab.
   // Starts as the live session; can be overridden by clicking a past session.
   const [graphSessionId, setGraphSessionId] = useState("");
@@ -116,13 +119,19 @@ export default function App() {
 
           {activeTab === "packets" && (
             <div className={styles.padded}>
-              <PacketTable packets={packets} sessionId={sessionId} />
+              <PacketTable packets={packets} sessionId={sessionId} onPivot={handlePivot} />
             </div>
           )}
 
           {activeTab === "alerts" && (
             <div className={styles.padded}>
-              <AlertsPage />
+              <AlertsPage onPivot={handlePivot} />
+            </div>
+          )}
+
+          {activeTab === "timeline" && (
+            <div className={styles.padded}>
+              <TimelinePage initialPivot={pivot} />
             </div>
           )}
 

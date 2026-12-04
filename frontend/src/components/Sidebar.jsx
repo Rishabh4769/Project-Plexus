@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard",     icon: <IconDashboard /> },
   { id: "packets",   label: "Packets",       icon: <IconPackets />   },
   { id: "alerts",    label: "Alerts",        icon: <IconAlerts />    },
+  { id: "timeline",  label: "Timeline",      icon: <IconTimeline />  },
   { id: "graph",     label: "Traffic Graph", icon: <IconGraph />     },
   { id: "sessions",  label: "Sessions",      icon: <IconSessions />  },
 ];
@@ -34,6 +35,8 @@ export default function Sidebar({ activeTab, onTabChange, alertTotal, username, 
             key={item.id}
             className={`${styles.navItem} ${activeTab === item.id ? styles.active : ""}`}
             onClick={() => onTabChange(item.id)}
+            title={item.label}
+            aria-label={item.label}
             aria-current={activeTab === item.id ? "page" : undefined}
           >
             <span className={styles.navIcon}>{item.icon}</span>
@@ -83,6 +86,13 @@ export default function Sidebar({ activeTab, onTabChange, alertTotal, username, 
 }
 
 /* ── SVG Icons ───────────────────────────────────────────────────────── */
+function IconTimeline() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    </svg>
+  );
+}
 function IconDashboard() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

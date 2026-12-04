@@ -30,6 +30,7 @@ ALERT_SEVERITY_ID = {
     "Flooding":        4,
     "ML NIDS Anomaly": 4,
     "Port Scanning":   2,
+    "SSH Brute Force": 3,
 }
 DEFAULT_ALERT_SEVERITY_ID = 2
 
@@ -39,6 +40,7 @@ DEFAULT_ALERT_SEVERITY_ID = 2
 ALERT_MITRE = {
     "Port Scanning": ("reconnaissance", "T1046", "Network Service Discovery"),
     "Flooding":      ("impact",         "T1498", "Network Denial of Service"),
+    "SSH Brute Force": ("credential-access", "T1110", "Brute Force"),
 }
 
 # Alert lifecycle (Block 2). Terminal states map to the empty set.
@@ -122,6 +124,12 @@ def init_db() -> None:
         c.execute("CREATE INDEX IF NOT EXISTS idx_logs_level     ON app_logs(level)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_logs_ts        ON app_logs(timestamp)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_alerts_session  ON alerts(session_id)")
+        # Block 5: pivot/search indexes (packets had only the session index)
+        c.execute("CREATE INDEX IF NOT EXISTS idx_packets_ts    ON packets(timestamp)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_packets_src   ON packets(src_ip)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_packets_dst   ON packets(dst_ip)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_alerts_ts     ON alerts(timestamp)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_alerts_src    ON alerts(src_ip)")
         # --- v3.2.0: events table (SIEM common schema; benchmarked against
         # ECS / OCSF / Wazuh / Splunk CIM — see docs/schema-benchmark-professional-siem.md)
         c.execute("""
@@ -334,6 +342,183 @@ def get_event(event_id: int) -> dict | None:
         row = conn.execute("SELECT * FROM events WHERE id = ?",
                            (event_id,)).fetchone()
     return dict(row) if row is not None else None
+
+
+# ---------------------------------------------------------------------------
+# Block 5 — event search + unified timeline
+# ---------------------------------------------------------------------------
+
+def search_events(
+    event_category: str | None = None,
+    event_action: str | None = None,
+    event_type: str | None = None,
+    outcome: str | None = None,
+    user_name: str | None = None,
+    src_ip: str | None = None,
+    dst_ip: str | None = None,
+    severity_id: int | None = None,
+    text: str | None = None,
+    from_ts: str | None = None,
+    to_ts: str | None = None,
+    limit: int = 200,
+    offset: int = 0,
+) -> tuple[list[dict], int]:
+    """Filterable event search — all params AND-ed, None ignored.
+
+    Mirrors search_packets(). IP / user / text filters are LIKE
+    substring matches; category / action / type / outcome / severity
+    are exact. from_ts / to_ts bound `timestamp` inclusively (events
+    timestamps are UTC ISO, so string comparison is chronological).
+    Returns (page, total) so the UI can say "N of M", never silently
+    truncating. All values parameterised.
+    """
+    clauses: list[str] = []
+    params: list = []
+    if event_category:
+        clauses.append("event_category = ?"); params.append(event_category)
+    if event_action:
+        clauses.append("event_action = ?"); params.append(event_action)
+    if event_type:
+        clauses.append("event_type = ?"); params.append(event_type)
+    if outcome:
+        clauses.append("outcome = ?"); params.append(outcome)
+    if user_name:
+        clauses.append("user_name LIKE ?"); params.append(f"%{user_name}%")
+    if src_ip:
+        clauses.append("src_ip LIKE ?"); params.append(f"%{src_ip}%")
+    if dst_ip:
+        clauses.append("dst_ip LIKE ?"); params.append(f"%{dst_ip}%")
+    if severity_id is not None:
+        clauses.append("severity_id = ?"); params.append(severity_id)
+    if text:
+        clauses.append("(message LIKE ? OR raw LIKE ?)")
+        params.extend([f"%{text}%", f"%{text}%"])
+    if from_ts:
+        clauses.append("timestamp >= ?"); params.append(from_ts)
+    if to_ts:
+        clauses.append("timestamp <= ?"); params.append(to_ts)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    with get_connection() as conn:
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM events{where}", params
+        ).fetchone()[0]
+        rows = conn.execute(
+            f"SELECT * FROM events{where} "
+            "ORDER BY timestamp DESC, id DESC LIMIT ? OFFSET ?",
+            (*params, limit, offset),
+        ).fetchall()
+    return [dict(r) for r in rows], total
+
+
+def _ts_to_epoch(ts: str, *, utc: bool) -> float:
+    """Parse a stored timestamp to epoch seconds.
+
+    Events are UTC ISO ("2026-12-02T11:35:00.000Z"); packets and
+    alerts are local time "%Y-%m-%d %H:%M:%S" written via
+    time.localtime(), so they are parsed back as local time. The two
+    formats must never be compared as strings — the timeline merges
+    on epoch instead.
+    """
+    import time as _time
+    from datetime import datetime as _dt
+    if not ts:
+        return 0.0
+    try:
+        if utc:
+            return _dt.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+        return _time.mktime(_time.strptime(ts, "%Y-%m-%d %H:%M:%S"))
+    except (ValueError, OverflowError):
+        return 0.0
+
+
+def get_timeline(ip: str | None = None, user: str | None = None,
+                 limit: int = 200, from_epoch: float | None = None,
+                 to_epoch: float | None = None) -> list[dict]:
+    """Unified timeline for one pivot (an IP or a user).
+
+    Merges packets, alerts and events into one list ordered by true
+    time (epoch-normalised — see _ts_to_epoch), each row tagged with
+    a `kind` discriminator. Pivot matching is EXACT (an investigation
+    pivot is an entity, not a substring). For a user pivot, alerts
+    join through their linked event (alerts.event_id).
+    from_epoch / to_epoch optionally bound the merged rows on the
+    same epoch axis (server-side preset windows).
+    """
+    items: list[dict] = []
+    fetch = max(limit, 1)
+    with get_connection() as conn:
+        if ip:
+            for r in conn.execute(
+                "SELECT * FROM packets WHERE src_ip = ? OR dst_ip = ? "
+                "ORDER BY id DESC LIMIT ?", (ip, ip, fetch),
+            ).fetchall():
+                d = dict(r)
+                items.append({
+                    "kind": "packet",
+                    "ts_epoch": _ts_to_epoch(d.get("timestamp", ""), utc=False),
+                    "timestamp": d.get("timestamp"),
+                    "summary": (f"{d.get('protocol')} {d.get('src_ip')}:{d.get('src_port')} "
+                                f"-> {d.get('dst_ip')}:{d.get('dst_port')}"),
+                    "data": d,
+                })
+            for r in conn.execute(
+                f"SELECT {_ALERT_SELECT} FROM alerts WHERE src_ip = ? "
+                "ORDER BY id DESC LIMIT ?", (ip, fetch),
+            ).fetchall():
+                d = dict(r)
+                items.append({
+                    "kind": "alert",
+                    "ts_epoch": _ts_to_epoch(d.get("timestamp", ""), utc=False),
+                    "timestamp": d.get("timestamp"),
+                    "summary": d.get("rule_id") or d.get("alert_type") or "alert",
+                    "data": d,
+                })
+            for r in conn.execute(
+                f"SELECT * FROM events "
+                "WHERE src_ip = ? OR dst_ip = ? ORDER BY id DESC LIMIT ?",
+                (ip, ip, fetch),
+            ).fetchall():
+                d = dict(r)
+                items.append({
+                    "kind": "event",
+                    "ts_epoch": _ts_to_epoch(d.get("timestamp", ""), utc=True),
+                    "timestamp": d.get("timestamp"),
+                    "summary": d.get("message") or d.get("event_action") or "event",
+                    "data": d,
+                })
+        if user:
+            for r in conn.execute(
+                f"SELECT * FROM events WHERE user_name = ? "
+                "ORDER BY id DESC LIMIT ?", (user, fetch),
+            ).fetchall():
+                d = dict(r)
+                items.append({
+                    "kind": "event",
+                    "ts_epoch": _ts_to_epoch(d.get("timestamp", ""), utc=True),
+                    "timestamp": d.get("timestamp"),
+                    "summary": d.get("message") or d.get("event_action") or "event",
+                    "data": d,
+                })
+            for r in conn.execute(
+                "SELECT a.* FROM alerts a "
+                "JOIN events e ON a.event_id = e.id WHERE e.user_name = ? "
+                "ORDER BY a.id DESC LIMIT ?", (user, fetch),
+            ).fetchall():
+                d = dict(r)
+                items.append({
+                    "kind": "alert",
+                    "ts_epoch": _ts_to_epoch(d.get("timestamp", ""), utc=False),
+                    "timestamp": d.get("timestamp"),
+                    "summary": d.get("rule_id") or d.get("alert_type") or "alert",
+                    "data": d,
+                })
+    if from_epoch is not None:
+        items = [i for i in items if i["ts_epoch"] >= from_epoch]
+    if to_epoch is not None:
+        items = [i for i in items if i["ts_epoch"] <= to_epoch]
+    items.sort(key=lambda x: x["ts_epoch"], reverse=True)
+    return items[:limit]
+
 
 
 def get_sessions() -> list[dict]:

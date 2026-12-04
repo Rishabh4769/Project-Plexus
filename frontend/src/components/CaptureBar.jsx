@@ -120,7 +120,7 @@ export default function CaptureBar({
                 <option value="">All interfaces</option>
                 {(interfaces ?? []).map((i) => (
                   <option key={i.name} value={i.name}>
-                    {i.name} ({i.iface_type})
+                    {i.name} ({i.iface_type}){i.ip ? "" : " — inactive"}
                   </option>
                 ))}
               </select>

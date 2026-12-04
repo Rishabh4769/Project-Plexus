@@ -18,7 +18,7 @@ function severityTagClass(sev) {
   return tableStyles.tagIp;
 }
 
-export default function AlertsPage() {
+export default function AlertsPage({ onPivot } = {}) {
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -183,7 +183,10 @@ export default function AlertsPage() {
                   </select>
                 </td>
                 <td>{a.alert_type}</td>
-                <td className={tableStyles.mono}>{a.src_ip}</td>
+                <td className={tableStyles.mono}>{onPivot && a.src_ip
+                  ? <button type="button" className={styles.pivotLink} title="Open in Timeline"
+                            onClick={() => onPivot("ip", a.src_ip)}>{a.src_ip}</button>
+                  : a.src_ip}</td>
                 <td className={tableStyles.mono}>
                   {a.mitre_technique_id
                     ? `${a.mitre_technique_id} ${a.mitre_technique_name ?? ""}`

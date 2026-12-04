@@ -1,10 +1,14 @@
+/* Aurora Glass icon rail — 64px, icons only, labels via tooltip. */
 .sidebar {
   width: var(--sidebar-w);
   min-width: var(--sidebar-w);
   background: var(--bg-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
+  align-items: center;
   height: 100vh;
   position: sticky;
   top: 0;
@@ -16,9 +20,10 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 16px 16px 14px;
+  justify-content: center;
+  padding: 16px 0 14px;
   border-bottom: 1px solid var(--border);
+  width: 100%;
   flex-shrink: 0;
 }
 .brandLogo {
@@ -31,10 +36,7 @@
   animation: pulse-soft 3s infinite ease-in-out;
 }
 .brandName {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
+  display: none;
 }
 
 /* ── Nav ─────────────────────────────────────────────────────────────── */
@@ -42,26 +44,28 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 10px 8px;
-  gap: 1px;
+  align-items: center;
+  padding: 12px 0;
+  gap: 6px;
   overflow-y: auto;
+  width: 100%;
 }
 
 .navItem {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 14px;
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
   font-family: var(--font-sans);
-  text-align: left;
-  width: 100%;
   transition: background 0.12s, color 0.12s;
   position: relative;
+  flex-shrink: 0;
 }
 .navItem:hover {
   background: var(--bg-hover);
@@ -70,61 +74,71 @@
 .navItem.active {
   background: var(--accent-soft);
   color: var(--accent);
-  font-weight: 600;
 }
-.navItem.active .navIcon {
-  color: var(--accent);
+.navItem.active::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--accent-grad);
 }
 .navIcon {
   display: flex;
   align-items: center;
-  width: 18px;
-  flex-shrink: 0;
+  justify-content: center;
 }
-.navLabel { flex: 1; }
+.navLabel { display: none; }
 
 .badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
   border-radius: 99px;
   background: var(--danger);
   color: #fff;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
 }
 
 /* ── Footer ──────────────────────────────────────────────────────────── */
 .footer {
-  padding: 8px 8px 12px;
+  padding: 10px 0 12px;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
 
 /* ── User row ─────────────────────────────────────────────────────────── */
 .userRow {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
 
 .userAvatar {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -134,21 +148,15 @@
 }
 
 .userName {
-  flex: 1;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: none;
 }
 
 .logoutBtn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
@@ -165,20 +173,21 @@
 .footerBottom {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 2px 2px 0;
+  justify-content: center;
+  padding: 0;
 }
 
 .themeToggle {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border-radius: var(--radius-md);
   border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
   font-family: var(--font-sans);
   transition: background 0.12s, color 0.12s;
 }
@@ -186,10 +195,8 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
+.themeToggle span { display: none; }
 
 .version {
-  font-size: 10.5px;
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-  padding-right: 4px;
+  display: none;
 }

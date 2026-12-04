@@ -40,7 +40,12 @@ export function useCapture(onMessage, authKey) {
       .then((data) => {
         setInterfaces(data);
         if (Array.isArray(data) && data.length > 0) {
-          const first = data.find((i) => i.iface_type !== "Loopback");
+          // Default to the first live interface: non-loopback AND holding
+          // an IP. An adapter with no IP is almost always inactive
+          // (no link) — defaulting to one starts a capture that sees
+          // nothing (the en3 incident, 2026-12-02). If nothing qualifies,
+          // leave iface null: the backend then captures on all interfaces.
+          const first = data.find((i) => i.iface_type !== "Loopback" && i.ip);
           if (first) setSettings((p) => ({ ...p, iface: first.name }));
         }
       })
