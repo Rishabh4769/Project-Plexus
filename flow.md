@@ -1,6 +1,6 @@
 # PLEXUS — Detection Workflows & Data Flow
 
-How packets become alerts in PLEXUS v3.0.x. Two detection paths run in
+How packets become alerts in PLEXUS v3.1.x. Two detection paths run in
 parallel: a **fast rule-based path** (port scan / flood) and a **slower
 ML path** (XGBoost → Laya second opinion).
 
@@ -62,6 +62,10 @@ ML path** (XGBoost → Laya second opinion).
 
 Runs **inside `_packet_callback`**, so it fires the moment the offending
 packet is seen. No ML involved.
+
+The same callback also evaluates the SYN-flood, DNS-tunneling and
+ARP-spoofing heuristics per packet; the scan/flood counters below are
+the original pair.
 
 ```
 packet arrives
@@ -184,3 +188,16 @@ POST /api/capture/stop
 The backend refuses a second concurrent capture (`409 Capture already
 running`); the frontend keeps exactly one WebSocket per tab, so each
 alert is delivered — and rendered — once.
+
+---
+
+## Workflow D — Auth events & rule engine (SIEM layer)
+
+App authentication outcomes (login success/failure, logout, first-user
+setup) are recorded as structured rows in the `events` table
+(OCSF-aligned severity; category / action / outcome). After each
+recorded event, `backend/rules.py` evaluates the JSON rules in
+`backend/rules.json` — threshold (failed-login burst, T1110), sequence
+(burst-then-success, T1078) and blocklist (T1071) — and fires through
+the same `log_alert()` path as the packet detectors, so occurrence-count
+dedupe and the alert lifecycle apply unchanged.

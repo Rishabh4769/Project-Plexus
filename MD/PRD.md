@@ -2,7 +2,7 @@
 
 **Version:** 0.2 (Draft — Planning Stage)
 **Author:** Rishabh
-**Status:** Not started (model untrained, integration unbuilt)
+**Status:** Shipped — the ML integration proposed here landed in v2.0.0 (2026-07-23) and was hardened in v3.0.0. This PRD is retained as the original planning record (status note added 2026-12-04).
 **Last updated:** 2026-07-14
 
 ---
