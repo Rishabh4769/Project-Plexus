@@ -18,6 +18,49 @@ verified. Statuses used:
 
 ---
 
+## 2026-12-04 — Runaway backend: restarts never killed the previous uvicorn
+
+**Incident.** On the morning of 4 Dec 2026, three PLEXUS backends started
+on the evening of 2 Dec (19:14, 19:22, 19:37 IST) were all still alive.
+`PLEXUS.sh` only ever killed the backend it had started itself, and only
+via its INT/TERM trap — every exit path that skipped the trap orphaned
+the backend, and no restart ever checked for an existing one. The
+capture session started on 2 Dec on all interfaces ran for ~41 hours,
+firing detection alerts on a network the machine joined a day later.
+SIGTERM did not end the processes (uvicorn's graceful shutdown defers
+while connections are open); `kill -9` was required.
+
+**Change — Applied.**
+
+- `PLEXUS.sh` pre-flight: before starting, kill any stale backend
+  holding port 8000 — TERM first, 5 s grace, then KILL. Ownership is by
+  port (`lsof -tiTCP:8000`), so it can only ever touch PLEXUS's own
+  listener.
+- Cleanup trap now fires on `EXIT INT TERM`, and `cleanup()` is
+  idempotent, so no exit path leaves the backend behind.
+- New `stop-plexus.sh`: stops a running backend + frontend even when
+  the launcher process is already gone.
+
+**Verification.** `bash -n` clean on both scripts; `stop-plexus.sh`
+smoke run against an idle system; full `tests/` suite passing on the
+fix branch. The pre-fix state was verified stopped: 0 processes holding
+`network_traffic.db`, packet count flat.
+
+---
+
+## 2026-11-30 — NGINX pin target updated (amends the 2026-11-20 entry)
+
+F5's follow-up releases moved the patched stable line past 1.30.7: the
+current patched releases are **1.30.8** (stable) and **1.31.10**
+(mainline). The scheduled pin in the 2026-11-20 entry is therefore
+updated from `nginx:1.30.7-alpine` to **`nginx:1.30.8-alpine`**, with the
+explicit `http2 off;` unchanged. **Status: still Scheduled** — it lands
+with the Docker phase; `frontend/Dockerfile` still floats
+`nginx:alpine` until then, and the exposure verdict of the original
+entry (not exposed as configured) is unaffected.
+
+---
+
 ## 2026-11-20 — NGINX "nginx2root" cluster
 
 **Disclosure.** On 18 Nov 2026 F5 fixed five NGINX flaws. Fixed releases:
