@@ -16,7 +16,7 @@ RED='\033[0;31m'
 RESET='\033[0m'
 
 echo ""
-echo -e "${CYAN}${BOLD}  ◈  PLEXUS v2.0${RESET}"
+echo -e "${CYAN}${BOLD}  ◈  PLEXUS v3.1.0${RESET}"
 echo -e "${CYAN}     Network Traffic Monitor${RESET}"
 echo ""
 
