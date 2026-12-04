@@ -738,19 +738,47 @@ async def events_search(
     return {"events": rows, "total": total, "limit": limit, "offset": offset}
 
 
+def _timeline_bound(ts: Optional[str]) -> Optional[float]:
+    """Parse a timeline window bound to epoch seconds.
+
+    Accepts an ISO datetime (events format, incl. a trailing Z) or a
+    local "%Y-%m-%d %H:%M:%S" (packets/alerts format); timeline rows
+    are epoch-normalised, so both land on the same axis. Unparseable
+    values are ignored (no bound) rather than failing the request.
+    """
+    if not ts:
+        return None
+    from datetime import datetime as _dt
+    try:
+        return _dt.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        pass
+    try:
+        import time as _time
+        return _time.mktime(_time.strptime(ts, "%Y-%m-%d %H:%M:%S"))
+    except (ValueError, OverflowError):
+        return None
+
+
 @app.get("/api/timeline")
 async def timeline(
     ip: Optional[str] = None,
     user: Optional[str] = None,
     limit: int = 200,
+    from_ts: Optional[str] = Query(None, alias="from"),
+    to_ts: Optional[str] = Query(None, alias="to"),
     _: str = Depends(require_auth),
 ):
     """Block 5: unified timeline for one pivot — an IP or a user."""
     if not ip and not user:
         raise HTTPException(status_code=400, detail="ip or user is required")
+    if from_ts and to_ts and from_ts > to_ts:
+        raise HTTPException(status_code=400, detail="from must be <= to")
     limit = min(max(limit, 1), 1000)
     return {
-        "items": get_timeline(ip=ip, user=user, limit=limit),
+        "items": get_timeline(ip=ip, user=user, limit=limit,
+                              from_epoch=_timeline_bound(from_ts),
+                              to_epoch=_timeline_bound(to_ts)),
         "pivot": {"ip": ip, "user": user},
     }
 

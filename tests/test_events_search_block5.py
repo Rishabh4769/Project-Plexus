@@ -200,3 +200,41 @@ def test_timeline_endpoint(fresh_db):
     r = client.get("/api/timeline", params={"ip": "10.9.9.9"},
                    headers=headers)
     assert r.json()["items"] == []  # unknown pivot -> empty, not 404
+
+# ---------------------------------------------------------------------------
+# timeline window (Phase 2: server-side from/to)
+# ---------------------------------------------------------------------------
+
+def test_timeline_window_bounds(fresh_db):
+    _seed_event("2026-12-02T09:00:00.000Z")
+    _seed_event("2026-12-02T10:00:00.000Z")
+    _seed_event("2026-12-02T11:00:00.000Z")
+    lo = _ts_to_epoch("2026-12-02T09:30:00.000Z", utc=True)
+    hi = _ts_to_epoch("2026-12-02T10:30:00.000Z", utc=True)
+    items = get_timeline(ip="203.0.113.200", from_epoch=lo, to_epoch=hi)
+    assert len(items) == 1
+    assert items[0]["timestamp"] == "2026-12-02T10:00:00.000Z"
+    assert len(get_timeline(ip="203.0.113.200", from_epoch=lo)) == 2
+    assert len(get_timeline(ip="203.0.113.200", to_epoch=hi)) == 2
+    assert len(get_timeline(ip="203.0.113.200")) == 3  # unbounded unchanged
+
+
+def test_timeline_endpoint_window(fresh_db):
+    headers = _auth_headers(fresh_db)
+    _seed_event("2026-12-02T09:00:00.000Z")
+    _seed_event("2026-12-02T10:00:00.000Z")
+    r = client.get("/api/timeline",
+                   params={"ip": "203.0.113.200",
+                           "from": "2026-12-02T09:30:00Z",
+                           "to": "2026-12-02T10:30:00Z"},
+                   headers=headers)
+    assert r.status_code == 200
+    items = r.json()["items"]
+    assert len(items) == 1
+    assert items[0]["timestamp"] == "2026-12-02T10:00:00.000Z"
+    r = client.get("/api/timeline",
+                   params={"ip": "203.0.113.200",
+                           "from": "2026-12-02T11:00:00Z",
+                           "to": "2026-12-02T10:00:00Z"},
+                   headers=headers)
+    assert r.status_code == 400  # reversed range

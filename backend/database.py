@@ -432,7 +432,8 @@ def _ts_to_epoch(ts: str, *, utc: bool) -> float:
 
 
 def get_timeline(ip: str | None = None, user: str | None = None,
-                 limit: int = 200) -> list[dict]:
+                 limit: int = 200, from_epoch: float | None = None,
+                 to_epoch: float | None = None) -> list[dict]:
     """Unified timeline for one pivot (an IP or a user).
 
     Merges packets, alerts and events into one list ordered by true
@@ -440,6 +441,8 @@ def get_timeline(ip: str | None = None, user: str | None = None,
     a `kind` discriminator. Pivot matching is EXACT (an investigation
     pivot is an entity, not a substring). For a user pivot, alerts
     join through their linked event (alerts.event_id).
+    from_epoch / to_epoch optionally bound the merged rows on the
+    same epoch axis (server-side preset windows).
     """
     items: list[dict] = []
     fetch = max(limit, 1)
@@ -509,6 +512,10 @@ def get_timeline(ip: str | None = None, user: str | None = None,
                     "summary": d.get("rule_id") or d.get("alert_type") or "alert",
                     "data": d,
                 })
+    if from_epoch is not None:
+        items = [i for i in items if i["ts_epoch"] >= from_epoch]
+    if to_epoch is not None:
+        items = [i for i in items if i["ts_epoch"] <= to_epoch]
     items.sort(key=lambda x: x["ts_epoch"], reverse=True)
     return items[:limit]
 
