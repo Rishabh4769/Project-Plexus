@@ -367,6 +367,20 @@ class PacketSniffer:
         except Exception:
             return
         labels = qname.split(".")
+        # Benign long-name families — exempt before the heuristic:
+        # reverse-DNS (.in-addr.arpa / .ip6.arpa), mDNS (.local) and
+        # service-discovery names (underscore labels, RFC 6763) are
+        # legitimately long and many-labelled. The live false positive
+        # was lb._dns-sd._udp.0.106.252.10.in-addr.arpa (2026-12-02):
+        # macOS Bonjour, not tunneling. Tunneling payloads use data
+        # labels, not underscore service labels, so the exemption
+        # cannot hide an exfiltration channel.
+        lower = qname.lower()
+        if (
+            lower.endswith((".in-addr.arpa", ".ip6.arpa", ".local"))
+            or any(lbl.startswith("_") for lbl in labels)
+        ):
+            return
         suspicious = (
             len(qname) > DNS_QNAME_LEN_THRESHOLD
             or len(labels) > DNS_LABEL_COUNT_THRESHOLD
