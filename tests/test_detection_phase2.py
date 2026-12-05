@@ -288,7 +288,7 @@ def test_enrich_alert_tags_blocklisted():
              "Port Scanning", "Port scanning detected", "pytest")
     tagged, flagged = threatintel.enrich_alert(alert)
     assert flagged is True
-    assert tagged[3].endswith(" [blocklisted]")
+    assert tagged[3].endswith(" [blocklisted:ipsum]")
 
 
 def test_enrich_alert_leaves_clean_untouched():
@@ -304,7 +304,7 @@ def test_sniffer_tags_blocklisted_attacker():
     feed(s, [syn("203.0.113.200", dport=20 + i) for i in range(6)])
     got = alerts_of(aq, "Port Scanning")
     assert len(got) == 1
-    assert got[0][3].endswith(" [blocklisted]")
+    assert got[0][3].endswith(" [blocklisted:ipsum]")
 
 
 def test_sniffer_leaves_clean_attacker_untagged():
@@ -312,4 +312,4 @@ def test_sniffer_leaves_clean_attacker_untagged():
     feed(s, [syn("203.0.113.7", dport=20 + i) for i in range(6)])
     got = alerts_of(aq, "Port Scanning")
     assert len(got) == 1
-    assert "[blocklisted]" not in got[0][3]
+    assert "[blocklisted" not in got[0][3]
