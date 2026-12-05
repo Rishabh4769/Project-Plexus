@@ -26,3 +26,7 @@ ml/artifacts/*
 data/captured/
 data/*.csv
 data_cleaning/datasets/*.csv
+
+# Downloaded threat-intel feed cache (Block 6) — local data, not source
+backend/data/ipsum.txt
+backend/data/ipsum.meta.json

@@ -28,7 +28,7 @@ PLEXUS v3.1.0 is a state-of-the-art **Network Intrusion Detection System (NIDS)*
 * **Report Generation:** Automatic PDF summary reports of captures and alerts using ReportLab.
 * **Extended Detection Rules:** SYN-flood detection (500+ bare SYNs / 10 s window), DNS-tunneling heuristic (overlong / high-entropy query names), and ARP-spoofing detection (IP→MAC change tracking) — all evaluated per-packet alongside port-scan and flood rules.
 * **Incident Correlation:** Alerts from the same source IP roll up into incidents with severity scoring (critical / high / medium / low) — SOC-analyst-style triage instead of alert noise.
-* **Threat-Intel Enrichment:** Source IPs are checked against a local blocklist (`backend/data/blocklist.txt`); hits are tagged `[blocklisted]` on the alert.
+* **Threat-Intel Enrichment:** Source and destination IPs are checked against the IPsum blocklist (IPs listed by at least 3 public blacklists); hits are tagged `[blocklisted:ipsum]` on the alert. The feed is refreshed manually via the authenticated `GET /api/threatintel/refresh` endpoint and cached locally (`backend/data/ipsum.txt`, gitignored) — a fresh clone enriches nothing real until the first refresh; the committed `backend/data/blocklist.txt` holds TEST-NET examples only.
 * **SIEM Event Layer:** A benchmarked events table (OCSF-aligned severity, MITRE tactic/technique split) records authentication events; a JSON rule engine (threshold, sequence, blocklist) fires alerts from them — failed-login burst (T1110), burst-then-success (T1078), blocklist hit (T1071). Alerts carry a full lifecycle: occurrence-count dedupe, analyst-editable severity, status and notes.
 * **Tested & CI-gated:** 120 pytest tests (auth, database, events, rule engine, rate limiting, detection boundaries, PDF reports) run on every push via GitHub Actions — no root or network required.
 * **One-Command Native Run:** `./PLEXUS.sh` runs the full stack natively (FastAPI + Vite React UI); `./stop-plexus.sh` stops it even if the launcher terminal is already gone.
@@ -64,7 +64,7 @@ Project-Plexus/
 │   ├── auth.py             # Auth & user session management
 │   ├── database.py         # SQLite parameterized queries layer (PLEXUS_DB_PATH-overridable)
 │   ├── incidents.py        # Alert→incident correlation + severity scoring
-│   ├── threatintel.py      # Local blocklist enrichment (backend/data/blocklist.txt)
+│   ├── threatintel.py      # IPsum blocklist enrichment (manual refresh, local cache)
 │   ├── rules.py            # JSON rule engine over the events table (threshold / sequence / blocklist)
 │   ├── rules.json          # Rule definitions (failed-login burst, burst-then-success, blocklist hit)
 │   ├── main.py             # FastAPI entrypoint, routes, & WebSocket broadcaster

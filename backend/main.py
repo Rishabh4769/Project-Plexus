@@ -57,6 +57,7 @@ from backend.database import (
     write_log,
 )
 from backend.rules import evaluate_event
+from backend import threatintel
 from backend.interfaces import get_interfaces, is_valid_interface
 from backend.logger import log as applog
 from backend.report import generate_pdf
@@ -648,6 +649,28 @@ async def query_logs(
 @app.get("/api/logs/stats")
 async def logs_stats(_: str = Depends(require_auth)):
     return get_log_stats()
+
+
+# ── Threat intel (Block 6) ────────────────────────────────────────── #
+
+@app.get("/api/threatintel/refresh")
+async def threatintel_refresh(_: str = Depends(require_auth)):
+    """Manually refresh the IPsum blocklist cache (no scheduler).
+
+    Fetch failure keeps the last good cache and returns 503. The
+    response carries the feed metadata plus whether the cache that
+    was in force before this refresh had gone stale (> 7 days).
+    """
+    was_stale = threatintel.feed_is_stale(threatintel.feed_metadata())
+    try:
+        meta = threatintel.refresh_blocklist()
+    except Exception as exc:
+        applog.error("threatintel", "IPsum refresh failed", detail=str(exc))
+        raise HTTPException(
+            status_code=503,
+            detail="Blocklist refresh failed; last good cache kept",
+        )
+    return {**meta, "was_stale": was_stale, "stale": False}
 
 
 # ── Sessions ──────────────────────────────────────────────────────────── #

@@ -14,11 +14,10 @@ Rule types:
 - sequence: an event matching `match` fires when at least `threshold`
   events matching `preceding` occurred inside `window_seconds` before
   it, under the same group key. Burst-then-success is the example.
-- blocklist: fire when the event's src_ip or dst_ip is on the local
-  blocklist (threatintel). Loopback addresses never match — the
-  shipped list is TEST-NET placeholders, and self-traffic must not
-  alert. The wider RFC 1918 exclusion arrives with the real feed in
-  Block 6.
+- blocklist: fire when the event's src_ip or dst_ip is on the
+  blocklist (threatintel; IPsum feed since Block 6). Loopback and
+  RFC 1918 addresses never match — self-traffic and LAN traffic must
+  not alert, even if a feed lists them.
 
 Auth threshold/sequence rules deliberately do NOT exclude loopback:
 a brute force against the login page is a brute force even when it
@@ -194,8 +193,9 @@ def evaluate_event(event: dict, rules: list[dict] | None = None) -> list[str]:
                 if ip and not _is_loopback(ip) and is_blocklisted(ip):
                     _fire(
                         rule, event,
-                        f"{rule['name']}: {field} {ip} is on the local "
-                        f"blocklist (feed: {rule.get('feed', 'local-static')})",
+                        f"{rule['name']}: {field} {ip} is on the "
+                        f"blocklist (feed: {rule.get('feed', 'ipsum')}) "
+                        f"[blocklisted:{rule.get('feed', 'ipsum')}]",
                     )
                     fired.append(rule["id"])
                     break
