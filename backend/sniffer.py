@@ -131,10 +131,11 @@ class PacketSniffer:
         if max_syn_flood is not None and max_syn_flood > 0:
             self.max_syn_flood = max_syn_flood
 
-    def _emit_alert(self, ts: str, src_ip: str, alert_type: str, msg: str) -> None:
-        """Push an alert tuple, tagging blocklisted source IPs."""
+    def _emit_alert(self, ts: str, src_ip: str, alert_type: str, msg: str,
+                    dst_ip: str | None = None) -> None:
+        """Push an alert tuple, tagging blocklisted src/dst IPs."""
         alert, _flagged = enrich_alert(
-            (ts, src_ip, alert_type, msg, self.session_id)
+            (ts, src_ip, alert_type, msg, self.session_id), dst_ip=dst_ip
         )
         self.alert_queue.put(alert)
 
@@ -231,7 +232,7 @@ class PacketSniffer:
                                     alert_msg += f" | {verdict}"
                             except Exception as laya_err:
                                 print(f"[PLEXUS/sniffer/Laya] second opinion failed: {laya_err}")
-                        self._emit_alert(ts, src_ip, "ML NIDS Anomaly", alert_msg)
+                        self._emit_alert(ts, src_ip, "ML NIDS Anomaly", alert_msg, dst_ip=dst_ip)
                         self._alerted_ml_flows.add(flow_key)
         except Exception as ml_err:
             print(f"[PLEXUS/sniffer/ML] Inference Error: {ml_err}")
@@ -261,7 +262,7 @@ class PacketSniffer:
 
             # ── DNS-tunneling heuristic on outbound queries ───────────── #
             if UDP in pkt and dst_port == 53 and DNS in pkt and DNSQR in pkt:
-                self._check_dns(pkt, ts, src_ip)
+                self._check_dns(pkt, ts, src_ip, dst_ip)
 
 
         now = time.time()
@@ -285,7 +286,7 @@ class PacketSniffer:
                 f"Port scanning detected from {src_ip} "
                 f"({len(self._connections[src_ip])} ports in {self.time_window}s)"
             )
-            self._emit_alert(ts, src_ip, "Port Scanning", msg)
+            self._emit_alert(ts, src_ip, "Port Scanning", msg, dst_ip=dst_ip)
             self._alerted_ips.add(port_key)
 
         if (
@@ -296,7 +297,7 @@ class PacketSniffer:
                 f"Traffic flooding from {src_ip} "
                 f"({self._packet_counts[src_ip]} packets in {self.time_window}s)"
             )
-            self._emit_alert(ts, src_ip, "Flooding", msg)
+            self._emit_alert(ts, src_ip, "Flooding", msg, dst_ip=dst_ip)
             self._alerted_ips.add(flood_key)
 
         if (
@@ -307,7 +308,7 @@ class PacketSniffer:
                 f"SYN flood detected from {src_ip} "
                 f"({self._syn_counts[src_ip]} SYNs in {self.time_window}s)"
             )
-            self._emit_alert(ts, src_ip, "SYN Flood", msg)
+            self._emit_alert(ts, src_ip, "SYN Flood", msg, dst_ip=dst_ip)
             self._alerted_ips.add(syn_key)
 
         ssh_key = f"{src_ip}__sshbrute"
@@ -320,7 +321,7 @@ class PacketSniffer:
                 f"({self._ssh_syn_counts[src_ip]} connection attempts "
                 f"to port 22 in {self.time_window}s)"
             )
-            self._emit_alert(ts, src_ip, "SSH Brute Force", msg)
+            self._emit_alert(ts, src_ip, "SSH Brute Force", msg, dst_ip=dst_ip)
             self._alerted_ips.add(ssh_key)
 
     # ── Phase-2 detections ─────────────────────────────────────────── #
@@ -354,7 +355,7 @@ class PacketSniffer:
                 self._alerted_ips.add(key)
             self._arp_table[claimed_ip] = claimed_mac  # track latest claim
 
-    def _check_dns(self, pkt, ts: str, src_ip: str) -> None:
+    def _check_dns(self, pkt, ts: str, src_ip: str, dst_ip: str | None = None) -> None:
         """DNS-tunneling heuristic: alert on queries whose qname is too
         long, has too many labels, or whose leftmost label has high
         Shannon entropy (data exfiltration / DGA lookalike)."""
@@ -378,5 +379,5 @@ class PacketSniffer:
                     f"Possible DNS tunneling from {src_ip} "
                     f"(suspicious query: {qname[:64]})"
                 )
-                self._emit_alert(ts, src_ip, "DNS Tunneling", msg)
+                self._emit_alert(ts, src_ip, "DNS Tunneling", msg, dst_ip=dst_ip)
                 self._alerted_ips.add(key)
