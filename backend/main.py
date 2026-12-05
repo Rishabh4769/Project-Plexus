@@ -30,7 +30,7 @@ import os
 from backend.notifications import notify
 
 
-from backend.auth import login, register_first_user, revoke_token, validate_token
+from backend.auth import login, refresh_session, register_first_user, revoke_token, validate_token
 from backend.ratelimit import is_rate_limited, record_failed_attempt, reset_attempts
 from backend.database import (
     get_alert,
@@ -361,6 +361,24 @@ ALLOWED_WS_ORIGINS = set(get_cors_origins())
 # NOTE: we accept() first, then close with a code. Closing *before* accept
 # makes Starlette answer HTTP 403, which hides the reason from the client.
 # Nothing is transmitted between accept and close, so no data leaks.
+# How often a live stream renews its session (seconds). A streaming
+# dashboard is activity: without this, the 8h idle TTL kills the
+# session under an open, healthy stream and the next click 401s.
+SESSION_REFRESH_INTERVAL_SECONDS = 300
+
+
+async def _keep_session_alive(websocket: WebSocket, token: str) -> None:
+    """Renew the stream's session until it dies or hits the cap."""
+    try:
+        while True:
+            await asyncio.sleep(SESSION_REFRESH_INTERVAL_SECONDS)
+            if not await asyncio.to_thread(refresh_session, token):
+                await websocket.close(code=4401)
+                return
+    except asyncio.CancelledError:
+        pass
+
+
 @app.websocket("/ws/stream")
 async def websocket_stream(websocket: WebSocket, token: str = Query("")):
     await websocket.accept()
@@ -375,6 +393,7 @@ async def websocket_stream(websocket: WebSocket, token: str = Query("")):
         await websocket.close(code=4401)
         return
     state.ws_clients.add(websocket)
+    keeper = asyncio.create_task(_keep_session_alive(websocket, token))
     await websocket.send_text(json.dumps({
         "type": "status",
         "capturing": state.capturing,
@@ -389,6 +408,7 @@ async def websocket_stream(websocket: WebSocket, token: str = Query("")):
     except WebSocketDisconnect:
         pass
     finally:
+        keeper.cancel()
         state.ws_clients.discard(websocket)
 
 
