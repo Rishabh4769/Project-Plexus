@@ -58,7 +58,10 @@ trap cleanup EXIT INT TERM
 # without this check every restart stacks another backend on port 8000
 # (found 2026-12-04: three live backends, ~41h runaway capture).
 stale_pids() {
-  lsof -tiTCP:8000 -sTCP:LISTEN 2>/dev/null
+  # Port lookup alone misses a wedged backend whose listener is already
+  # gone while its capture threads keep the process alive (found
+  # 2026-12-07: orphan held no :8000 socket). Match the process too.
+  { lsof -tiTCP:8000 -sTCP:LISTEN 2>/dev/null; pgrep -f "uvicorn backend.main:app" 2>/dev/null; } | sort -u
 }
 
 if stale=$(stale_pids) && [ -n "$stale" ]; then
