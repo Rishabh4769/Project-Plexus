@@ -5,6 +5,7 @@ import CaptureBar       from "./components/CaptureBar";
 import Dashboard        from "./components/Dashboard";
 import PacketTable      from "./components/PacketTable";
 import AlertsPage       from "./components/AlertsPage";
+import WebsitesPage     from "./components/WebsitesPage";
 import TrafficChart     from "./components/TrafficChart";
 import Sessions         from "./components/Sessions";
 import LoginPage        from "./pages/LoginPage";
@@ -123,6 +124,12 @@ export default function App() {
           {activeTab === "alerts" && (
             <div className={styles.padded}>
               <AlertsPage />
+            </div>
+          )}
+
+          {activeTab === "websites" && (
+            <div className={styles.padded}>
+              <WebsitesPage sessionId={sessionId} />
             </div>
           )}
 

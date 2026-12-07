@@ -35,6 +35,7 @@ from backend.ratelimit import is_rate_limited, record_failed_attempt, reset_atte
 from backend.database import (
     get_alert,
     get_alerts,
+    get_dns_queries,
     get_graph_data,
     get_logs,
     get_log_stats,
@@ -43,6 +44,7 @@ from backend.database import (
     get_session_summary,
     get_sessions,
     get_top_talkers,
+    get_website_visits,
     init_db,
     log_alert,
     log_packet,
@@ -213,13 +215,15 @@ async def _queue_broadcaster() -> None:
                 break
             log_packet(pkt)
             state.packet_total += 1
-            ts, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload, _sid = pkt
+            ts, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload, _sid, *rest = pkt
+            domain, domain_source = (rest + ["", ""])[:2]
             packets_batch.append({
                 "timestamp": ts, "src_ip": src_ip, "dst_ip": dst_ip,
                 "src_port": src_port, "dst_port": dst_port,
                 "length": length, "protocol": protocol,
                 "flags": flags, "ttl": ttl,
                 "checksum": checksum, "payload": payload,
+                "domain": domain, "domain_source": domain_source,
             })
 
         alerts_batch: list[dict] = []
@@ -706,6 +710,26 @@ async def alert_update(
         msg = str(exc)
         raise HTTPException(status_code=404 if "not found" in msg else 400,
                             detail=msg)
+
+
+@app.get("/api/sessions/{session_id}/websites")
+async def session_websites(
+    session_id: str,
+    limit: int = 200,
+    _: str = Depends(require_auth),
+):
+    """Aggregated website visits (DNS / TLS SNI / HTTP Host) for a session."""
+    return get_website_visits(session_id, limit=min(limit, 500))
+
+
+@app.get("/api/sessions/{session_id}/dns")
+async def session_dns(
+    session_id: str,
+    limit: int = 200,
+    _: str = Depends(require_auth),
+):
+    """Aggregated DNS queries for a session."""
+    return get_dns_queries(session_id, limit=min(limit, 500))
 
 
 @app.get("/api/sessions/{session_id}/port-usage")

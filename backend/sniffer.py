@@ -38,6 +38,96 @@ DNS_LABEL_COUNT_THRESHOLD = 5   # more dot-separated labels than this
 DNS_ENTROPY_THRESHOLD = 4.5     # Shannon entropy (bits) of the leftmost label
 
 
+
+_HTTP_METHODS = (b"GET ", b"POST ", b"HEAD ", b"PUT ", b"DELETE ",
+                 b"OPTIONS ", b"PATCH ", b"TRACE ", b"CONNECT ")
+
+
+def extract_tls_sni(raw: bytes) -> str:
+    """Server Name Indication from a TLS ClientHello, or "".
+
+    Bounds-checked manual parse of the first TLS record. This runs on
+    untrusted wire bytes: every length is validated before use and any
+    malformation returns "" instead of raising.
+    """
+    try:
+        # TLS record: type(1)=0x16 handshake, version(2), length(2)
+        if len(raw) < 5 or raw[0] != 0x16:
+            return ""
+        rec_len = int.from_bytes(raw[3:5], "big")
+        if len(raw) < 5 + rec_len:
+            return ""
+        body = raw[5:5 + rec_len]
+        # Handshake: type(1)=0x01 ClientHello, length(3), version(2),
+        # random(32)
+        if len(body) < 38 or body[0] != 0x01:
+            return ""
+        pos = 4 + 2 + 32
+        # session id
+        if pos >= len(body):
+            return ""
+        pos += 1 + body[pos]
+        # cipher suites
+        if pos + 2 > len(body):
+            return ""
+        pos += 2 + int.from_bytes(body[pos:pos + 2], "big")
+        # compression methods
+        if pos >= len(body):
+            return ""
+        pos += 1 + body[pos]
+        # extensions
+        if pos + 2 > len(body):
+            return ""
+        ext_end = min(len(body),
+                      pos + 2 + int.from_bytes(body[pos:pos + 2], "big"))
+        pos += 2
+        while pos + 4 <= ext_end:
+            ext_type = int.from_bytes(body[pos:pos + 2], "big")
+            ext_len = int.from_bytes(body[pos + 2:pos + 4], "big")
+            ext = body[pos + 4:pos + 4 + ext_len]
+            if len(ext) < ext_len:
+                pos += 4 + ext_len
+                continue
+            if ext_type == 0 and len(ext) >= 5:
+                # server_name: list length(2), entry type(1)=0 host_name,
+                # name length(2), name bytes
+                name_len = int.from_bytes(ext[3:5], "big")
+                name = ext[5:5 + name_len]
+                if len(name) != name_len:
+                    return ""
+                return name.decode("idna").lower()
+            pos += 4 + ext_len
+    except Exception:
+        return ""
+    return ""
+
+
+def extract_http_host(raw: bytes) -> str:
+    """Host header from a plain-HTTP request, or ""."""
+    try:
+        if not raw.startswith(_HTTP_METHODS):
+            return ""
+        head = raw[:2048].split(b"\r\n\r\n", 1)[0]
+        for line in head.split(b"\r\n")[1:]:
+            if line.lower().startswith(b"host:"):
+                host = line[5:].strip().decode("ascii", "ignore")
+                return host.split(":")[0].lower()
+    except Exception:
+        return ""
+    return ""
+
+
+def extract_dns_qname(pkt) -> str:
+    """Query name from a packet's DNS question layer, or ""."""
+    try:
+        qname = pkt[DNSQR].qname
+        if isinstance(qname, bytes):
+            qname = qname.decode("utf-8", "ignore")
+        return str(qname).rstrip(".").lower()
+    except Exception:
+        return ""
+
+
 def _dns_entropy(label: str) -> float:
     """Shannon entropy of a DNS label, in bits. Random-looking labels
     (data exfiltration, DGAs) score high; dictionary words score low."""
@@ -203,10 +293,33 @@ class PacketSniffer:
         except Exception:
             payload_hex = ""
 
+        # -- Website-visit extraction: DNS query name / TLS SNI / HTTP
+        # Host, stored per packet so the Websites and DNS views can
+        # aggregate visits without re-reading payloads.
+        domain, domain_source = "", ""
+        try:
+            if UDP in pkt and dst_port == 53 and DNS in pkt and DNSQR in pkt:
+                domain = extract_dns_qname(pkt)
+                if domain:
+                    domain_source = "dns"
+            elif TCP in pkt:
+                tcp_raw = bytes(pkt[TCP].payload)
+                if tcp_raw:
+                    domain = extract_tls_sni(tcp_raw)
+                    if domain:
+                        domain_source = "sni"
+                    else:
+                        domain = extract_http_host(tcp_raw)
+                        if domain:
+                            domain_source = "http"
+        except Exception:
+            domain, domain_source = "", ""
+
         self.packet_queue.put((
             ts, src_ip, dst_ip, src_port, dst_port,
             length, protocol, flags, ttl, checksum,
             payload_hex, self.session_id,
+            domain, domain_source,
         ))
 
         # ── ML-based NIDS Detection ─────────────────────────────────── #

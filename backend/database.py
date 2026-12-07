@@ -76,6 +76,8 @@ def init_db() -> None:
                 ttl        INTEGER NOT NULL DEFAULT 0,
                 checksum   INTEGER NOT NULL DEFAULT 0,
                 payload    TEXT    NOT NULL DEFAULT '',
+                domain        TEXT    NOT NULL DEFAULT '',
+                domain_source TEXT    NOT NULL DEFAULT '',
                 session_id TEXT    NOT NULL
             )
         """)
@@ -129,7 +131,17 @@ def init_db() -> None:
                 (datetime.datetime.now(datetime.timezone.utc).timestamp(),),
             )
         # Indexes for common query patterns
+        # Website visits: domain extracted at capture time (DNS query
+        # name, TLS SNI, or HTTP Host) + which source produced it.
+        _pkt_cols = {r[1] for r in c.execute("PRAGMA table_info(packets)")}
+        for _name, _ddl in (
+            ("domain",        "domain TEXT NOT NULL DEFAULT ''"),
+            ("domain_source", "domain_source TEXT NOT NULL DEFAULT ''"),
+        ):
+            if _name not in _pkt_cols:
+                c.execute(f"ALTER TABLE packets ADD COLUMN {_ddl}")
         c.execute("CREATE INDEX IF NOT EXISTS idx_packets_session ON packets(session_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_packets_domain  ON packets(session_id, domain)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_logs_source    ON app_logs(source)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_logs_level     ON app_logs(level)")
         c.execute("CREATE INDEX IF NOT EXISTS idx_logs_ts        ON app_logs(timestamp)")
@@ -203,11 +215,16 @@ def init_db() -> None:
 
 
 def log_packet(data: tuple) -> None:
-    """data = (timestamp, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload, session_id)"""
+    """data = (timestamp, src_ip, dst_ip, src_port, dst_port, length,
+    protocol, flags, ttl, checksum, payload, session_id[, domain,
+    domain_source]). The two domain fields are optional so older
+    12-field producers keep working."""
+    if len(data) == 12:
+        data = (*data, "", "")
     with get_connection() as conn:
         conn.execute(
-            "INSERT INTO packets (timestamp, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload, session_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO packets (timestamp, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload, session_id, domain, domain_source) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             data,
         )
         conn.commit()
@@ -313,9 +330,39 @@ def get_sessions() -> list[dict]:
 def get_packets(session_id: str, limit: int = 500, offset: int = 0) -> list[dict]:
     with get_connection() as conn:
         rows = conn.execute(
-            "SELECT id, timestamp, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload "
+            "SELECT id, timestamp, src_ip, dst_ip, src_port, dst_port, length, protocol, flags, ttl, checksum, payload, domain, domain_source "
             "FROM packets WHERE session_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
             (session_id, limit, offset),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_website_visits(session_id: str, limit: int = 200) -> list[dict]:
+    """Aggregated website visits for one session: one row per
+    (source host, domain) with visit count, first/last seen, and the
+    extraction sources seen ('dns' / 'sni' / 'http')."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT src_ip, domain, COUNT(*) AS visits, "
+            "MIN(timestamp) AS first_seen, MAX(timestamp) AS last_seen, "
+            "GROUP_CONCAT(DISTINCT domain_source) AS sources "
+            "FROM packets WHERE session_id = ? AND domain != '' "
+            "GROUP BY src_ip, domain ORDER BY visits DESC, domain ASC LIMIT ?",
+            (session_id, limit),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_dns_queries(session_id: str, limit: int = 200) -> list[dict]:
+    """Aggregated DNS queries for one session: one row per
+    (source host, queried name) with query count and first/last seen."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT src_ip, domain, COUNT(*) AS queries, "
+            "MIN(timestamp) AS first_seen, MAX(timestamp) AS last_seen "
+            "FROM packets WHERE session_id = ? AND domain_source = 'dns' "
+            "GROUP BY src_ip, domain ORDER BY queries DESC, domain ASC LIMIT ?",
+            (session_id, limit),
         ).fetchall()
     return [dict(r) for r in rows]
 
