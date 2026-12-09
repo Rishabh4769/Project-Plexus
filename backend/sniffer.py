@@ -357,20 +357,42 @@ class PacketSniffer:
         is_loopback = src_ip.startswith("127.") or src_ip == "::1"
 
         if not is_loopback:
-            self._connections[src_ip].add(dst_port)
-            self._packet_counts[src_ip] += 1
-
-            # ── SYN-flood accounting: bare SYNs (SYN set, ACK not set) ── #
+            # ── Direction-aware accounting (2026-12-09) ─────────────── #
+            # Scan/flood heuristics count connection initiations and
+            # request-side traffic, never response traffic. A server's
+            # replies are a download, not an attack: before this change,
+            # CDN responses fired "Port Scanning" (replies land on many
+            # local ephemeral ports, read as ports probed) and
+            # "Flooding" (a fast download crosses the packet threshold),
+            # and the host's own outbound bursts flagged the host itself
+            # (2026-12-04: 222 false alerts; 2026-12-07: Fastly/Akamai
+            # plus own-IP alerts).
+            is_bare_syn = False
+            counts_toward_flood = True
             if TCP in pkt:
                 tcp_flags = int(pkt[TCP].flags)
-                if tcp_flags & 0x02 and not tcp_flags & 0x10:
-                    self._syn_counts[src_ip] += 1
-                    # SSH brute-force accounting: a bare SYN to port 22
-                    # is one connection attempt — count attempts, not
-                    # packets, so a single session's data flow (ACK set)
-                    # never inflates the count.
-                    if dst_port == 22:
-                        self._ssh_syn_counts[src_ip] += 1
+                is_bare_syn = bool(tcp_flags & 0x02 and not tcp_flags & 0x10)
+                if tcp_flags & 0x10:
+                    # Established-flow data, either direction.
+                    counts_toward_flood = False
+            elif UDP in pkt and src_port in (53, 443):
+                # DNS / QUIC server responses.
+                counts_toward_flood = False
+
+            if is_bare_syn:
+                self._connections[src_ip].add(dst_port)
+            if counts_toward_flood:
+                self._packet_counts[src_ip] += 1
+
+            # ── SYN-flood accounting: bare SYNs (SYN set, ACK not set) ── #
+            if is_bare_syn:
+                self._syn_counts[src_ip] += 1
+                # SSH brute-force accounting: a bare SYN to port 22
+                # is one connection attempt — count attempts, not
+                # packets, so a single session's data flow (ACK set)
+                # never inflates the count.
+                if dst_port == 22:
+                    self._ssh_syn_counts[src_ip] += 1
 
             # ── DNS-tunneling heuristic on outbound queries ───────────── #
             if UDP in pkt and dst_port == 53 and DNS in pkt and DNSQR in pkt:
