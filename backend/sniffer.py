@@ -5,11 +5,12 @@ Captures extended fields: src_port, dst_ip, ttl, checksum, payload preview.
 
 import time
 import math
+import ipaddress
 from threading import Thread
 from queue import Queue
 from collections import defaultdict
 
-from scapy.all import sniff, IP, TCP, UDP, ICMP, DNS, DNSQR, ARP  # type: ignore
+from scapy.all import sniff, IP, IPv6, TCP, UDP, ICMP, DNS, DNSQR, ARP  # type: ignore
 
 import sys
 from pathlib import Path
@@ -30,7 +31,26 @@ except Exception:
 
 
 # Whitelist of safe BPF filter expressions accepted from the API
-VALID_BPF_FILTERS = {"tcp", "udp", "icmp", "ip"}
+VALID_BPF_FILTERS = {"tcp", "udp", "icmp", "ip", "ip6"}
+
+
+def _canonical_ip(addr: str) -> str:
+    """Canonical text form of an IP address for storage and counting.
+
+    IPv6 compresses zero groups with "::", so one host has several
+    valid spellings; without canonicalisation the same host appears
+    as multiple sources in the counters and the packet log.
+    IPv4-mapped IPv6 addresses (::ffff:10.0.0.1) are unwrapped to
+    their IPv4 form so the mapped spelling cannot escape the IPv4
+    exclusions (Antigravity review, Part 2).
+    """
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return addr
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return str(ip.ipv4_mapped)
+    return str(ip)
 
 # DNS-tunneling heuristics — a query is suspicious when ANY of these hold
 DNS_QNAME_LEN_THRESHOLD = 50    # qname longer than this many characters
@@ -255,12 +275,21 @@ class PacketSniffer:
         if ARP in pkt:
             self._check_arp(pkt, ts)
 
-        if IP not in pkt:
+        # IPv4 or IPv6 — before 2026-12-09 this gate accepted only
+        # IPv4, so every IPv6 packet was dropped here: invisible to
+        # the packet log, the detectors and the Websites/DNS views,
+        # while macOS prefers IPv6 whenever a site publishes AAAA.
+        if IP in pkt:
+            ip_layer = pkt[IP]
+            ttl = ip_layer.ttl
+        elif IPv6 in pkt:
+            ip_layer = pkt[IPv6]
+            ttl = ip_layer.hlim  # hop limit, stored in the ttl column
+        else:
             return
 
-        src_ip   = pkt[IP].src
-        dst_ip   = pkt[IP].dst
-        ttl      = pkt[IP].ttl
+        src_ip   = _canonical_ip(ip_layer.src)
+        dst_ip   = _canonical_ip(ip_layer.dst)
         length   = len(pkt)
         protocol = "IP"
         src_port = 0
@@ -288,7 +317,7 @@ class PacketSniffer:
 
         # Grab up to 32 bytes of payload as a hex string for the detail pane
         try:
-            raw_payload = bytes(pkt[IP].payload)[:32]
+            raw_payload = bytes(ip_layer.payload)[:32]
             payload_hex = raw_payload.hex()
         except Exception:
             payload_hex = ""
